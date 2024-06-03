@@ -681,7 +681,7 @@ class WebsiteForum(WebsiteProfile):
 
             values.update(self._prepare_user_values(forum=forums[0] if len(forums) == 1 else True, **post))
             if forums:
-                values.update(self._prepare_open_forum_user(user, forums))
+                values.update(self._prepare_open_forum_user(user, forums, **post))
         return values
 
     def _prepare_open_forum_user(self, user, forums, **kwargs):
@@ -690,12 +690,19 @@ class WebsiteForum(WebsiteProfile):
         Activity = request.env['mail.message']
         Followers = request.env['mail.followers']
         Data = request.env["ir.model.data"]
+        search_values = {}
 
         # questions and answers by user
-        user_question_ids = Post.search([
+        questions_domain = [
             ('parent_id', '=', False),
-            ('forum_id', 'in', forums.ids), ('create_uid', '=', user.id)],
-            order='create_date desc')
+            ('forum_id', 'in', forums.ids), ('create_uid', '=', user.id)]
+        questions_domain_without_search = questions_domain
+        if search_question := kwargs.get('activity_search_question'):
+            search_values['activity_search_question'] = search_question
+            questions_domain += Domain.OR([
+                [('name', 'ilike', search_question)],
+                [('plain_content', 'ilike', search_question)]])
+        user_question_ids = Post.search(questions_domain, order='create_date desc')
         count_user_questions = len(user_question_ids)
         min_karma_unlink = min(forums.mapped('karma_unlink_all'))
 
@@ -706,10 +713,16 @@ class WebsiteForum(WebsiteProfile):
             post_display_limit = 20
 
         user_questions = user_question_ids[:post_display_limit]
-        user_answer_ids = Post.search([
+        answer_domain = [
             ('parent_id', '!=', False),
-            ('forum_id', 'in', forums.ids), ('create_uid', '=', user.id)],
-            order='create_date desc')
+            ('forum_id', 'in', forums.ids), ('create_uid', '=', user.id)]
+        answer_domain_without_search = answer_domain
+        if search_answer := kwargs.get('activity_search_answer'):
+            search_values['activity_search_answer'] = search_answer
+            answer_domain += Domain.OR([
+                [('name', 'ilike', search_answer)],
+                [('plain_content', 'ilike', search_answer)]])
+        user_answer_ids = Post.search(answer_domain, order='create_date desc')
         count_user_answers = len(user_answer_ids)
         user_answers = user_answer_ids[:post_display_limit]
 
@@ -739,7 +752,8 @@ class WebsiteForum(WebsiteProfile):
         # activity by user.
         comment = Data._xmlid_lookup('mail.mt_comment')[1]
         activities = Activity.search(
-            [('res_id', 'in', (user_question_ids + user_answer_ids).ids), ('model', '=', 'forum.post'),
+            [('res_id', 'in', Post._search(Domain.OR([questions_domain_without_search, answer_domain_without_search]))),
+             ('model', '=', 'forum.post'),
              ('subtype_id', '!=', comment)],
             order='date DESC', limit=100)
 
@@ -771,6 +785,9 @@ class WebsiteForum(WebsiteProfile):
             'is_profile_page': True,
             'badge_category': 'forum',
         }
+        values.update(search_values)
+        if search_values:
+            values['active_tab'] = 'activities'
 
         return values
 
