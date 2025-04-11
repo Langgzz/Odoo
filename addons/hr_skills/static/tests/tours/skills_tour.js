@@ -42,6 +42,11 @@ registry.category("web_tour.tours").add("hr_skills_tour", {
             run: "edit Mamie Rock",
         },
         {
+            trigger: ".modal:contains(new resume line) .o_field_widget[name='date_start'] button",
+            content: "open date picker",
+            run: "click",
+        },
+        {
             content: "Set start date",
             trigger: ".modal:contains(new resume line) .o_field_widget[name='date_start'] input",
             run: "edit 12/05/2017",
