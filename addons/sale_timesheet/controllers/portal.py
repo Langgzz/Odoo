@@ -5,13 +5,14 @@ from werkzeug.exceptions import NotFound
 
 from odoo import http, _
 from odoo.exceptions import AccessError, MissingError
-from odoo.http import request
+from odoo.http import request, route
 from odoo.osv import expression
 
 from odoo.addons.account.controllers.portal import PortalAccount
 from odoo.addons.hr_timesheet.controllers.portal import TimesheetCustomerPortal
 from odoo.addons.portal.controllers.portal import pager as portal_pager
 from odoo.addons.project.controllers.portal import ProjectCustomerPortal
+from odoo.addons.sale.controllers.portal import CustomerPortal
 
 
 class PortalProjectAccount(PortalAccount, ProjectCustomerPortal):
@@ -136,3 +137,20 @@ class SaleTimesheetCustomerPortal(TimesheetCustomerPortal):
     @http.route(['/my/timesheets', '/my/timesheets/page/<int:page>'], type='http', auth="user", website=True)
     def portal_my_timesheets(self, page=1, sortby=None, filterby=None, search=None, search_in='all', groupby='sol', **kw):
         return super().portal_my_timesheets(page, sortby, filterby, search, search_in, groupby, **kw)
+
+
+class SaleTimesheetSaleCustomerPortal(CustomerPortal):
+
+    def _update_sale_order_portal_values(self, order, qcontext):
+        qcontext['timesheets'] = order._get_portal_timesheets()
+
+    @route()
+    def portal_order_page(self, *args, **kwargs):
+        response = super().portal_order_page(*args, **kwargs)
+        if 'sale_order' not in response.qcontext:
+            return response
+        order = response.qcontext['sale_order']
+        breakpoint()
+        self._update_sale_order_portal_values(order, response.qcontext)
+        print("\n\n\nres==",response)
+        return response
