@@ -196,6 +196,7 @@ class PurchaseOrder(models.Model):
             'views': [(view_id, "list")],
             'domain': [('order_id', 'in', (self | self.alternative_po_ids).ids), ('display_type', '=', False)],
             'context': ctx,
+            'search_view_id': [self.env.ref('purchase_requisition.purchase_order_line_search').id],
         }
 
     def get_tender_best_lines(self):
@@ -258,6 +259,13 @@ class PurchaseOrderLine(models.Model):
 
     price_total_cc = fields.Monetary(compute='_compute_price_total_cc', string="Company Subtotal", currency_field="company_currency_id", store=True)
     company_currency_id = fields.Many2one(related="company_id.currency_id", string="Company Currency")
+    product_category_id = fields.Many2one('product.category', name='Product Category', related='product_id.categ_id')
+
+    @api.model
+    def formatted_read_group(self, domain, groupby=(), aggregates=(), having=(), offset=0, limit=None, order=None) -> list[dict]:
+        if self.env.context.get('purchase_order_id'):
+            aggregates = [agg for agg in aggregates if agg == '__count']
+        return super().formatted_read_group(domain, groupby, aggregates, having, offset, limit, order)
 
     @api.depends('price_subtotal', 'order_id.currency_rate')
     def _compute_price_total_cc(self):
