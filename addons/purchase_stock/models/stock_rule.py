@@ -47,36 +47,31 @@ class StockRule(models.Model):
         procurements_by_po_domain = defaultdict(list)
         errors = []
         for procurement, rule in procurements:
-
-            # Get the schedule date in order to find a valid seller
+            company_id = rule.company_id or procurement.company_id
             procurement_date_planned = fields.Datetime.from_string(procurement.values['date_planned'])
 
-            supplier = False
-            company_id = rule.company_id or procurement.company_id
+            # Find a supplier, or a partner, to attach to PO.
+            supplier, procurement_partner = False, False
             if procurement.values.get('supplierinfo_id'):
                 supplier = procurement.values['supplierinfo_id']
             elif procurement.values.get('orderpoint_id') and procurement.values['orderpoint_id'].supplier_id:
                 supplier = procurement.values['orderpoint_id'].supplier_id
             else:
-                supplier = procurement.product_id.with_company(company_id.id)._select_seller(
-                    partner_id=self._get_partner_id(procurement.values, rule),
-                    quantity=procurement.product_qty,
-                    date=max(procurement_date_planned.date(), fields.Date.today()),
+                supplier, procurement_partner = self._resolve_order_supplier(
+                    company_id.id,
+                    procurement.product_id,
+                    partner_id=procurement.values.get('procurement_partner'),
+                    qty=procurement.product_qty,
                     uom_id=procurement.product_uom,
-                    params={'force_uom': procurement.values.get('force_uom')},
+                    date_planned=max(procurement_date_planned.date(), fields.Date.today()),
+                    params={"force_uom": procurement.values.get('force_uom')},
                 )
 
-            # Fall back on a supplier for which no price may be defined. Not ideal, but better than
-            # blocking the user.
-            supplier = supplier or procurement.product_id._prepare_sellers(False).filtered(
-                lambda s: not s.company_id or s.company_id == company_id
-            )[:1]
-
             if not supplier and self.env.context.get('from_orderpoint'):
-                msg = _('There is no matching vendor price to generate the purchase order for product %s (no vendor defined, minimum quantity not reached, dates not valid, ...). Go on the product form and complete the list of vendors.', procurement.product_id.display_name)
+                msg = _('There is no vendors to generate the purchase order for product %s. Go on the product form and add at least one vendor.', procurement.product_id.display_name)
                 errors.append((procurement, msg))
-            elif not supplier:
-                # If the supplier is not set, we cannot create a PO.
+            elif not (supplier or procurement_partner):
+                # If no supplier or procurement_partner, we cannot create a PO, but don't want to block SO
                 moves = procurement.values.get('move_dest_ids') or self.env['stock.move']
                 if moves.propagate_cancel:
                     moves._action_cancel()
@@ -84,12 +79,12 @@ class StockRule(models.Model):
                 self._notify_responsible(procurement)
                 continue
 
-            partner = supplier.partner_id
             # we put `supplier_info` in values for extensibility purposes
             procurement.values['supplier'] = supplier
+            procurement.values['procurement_partner'] = procurement_partner or supplier.partner_id
             procurement.values['propagate_cancel'] = rule.propagate_cancel
 
-            domain = rule._make_po_get_domain(company_id, procurement.values, partner)
+            domain = rule._make_po_get_domain(company_id, procurement.values, procurement_partner)
             procurements_by_po_domain[domain].append((procurement, rule))
 
         if errors:
@@ -153,12 +148,11 @@ class StockRule(models.Model):
                     # If it does not exist a PO line for current procurement.
                     # Generate the create values for it and add it to a list in
                     # order to create it in batch.
-                    partner = procurement.values['supplier'].partner_id
                     po_line_values.append(self.env['purchase.order.line']._prepare_purchase_order_line_from_procurement(
                         *procurement, po))
                     # Check if we need to advance the order date for the new line
-                    order_date_planned = procurement.values['date_planned'] - relativedelta(
-                        days=procurement.values['supplier'].delay)
+                    delay = supplier.delay or 0 if supplier else 0
+                    order_date_planned = procurement.values['date_planned'] - relativedelta(days=delay)
                     if fields.Date.to_date(order_date_planned) < fields.Date.to_date(po.date_order):
                         po.date_order = order_date_planned
             self.env['purchase.order.line'].sudo().create(po_line_values)
@@ -258,8 +252,9 @@ class StockRule(models.Model):
         return merged_procurements
 
     def _update_purchase_order_line(self, product_id, product_qty, product_uom, company_id, values, line):
-        partner = values['supplier'].partner_id
+        partner = values['procurement_partner']
         procurement_uom_po_qty = product_uom._compute_quantity(product_qty, line.product_uom_id, rounding_method='HALF-UP')
+        # TODO check if I cannot use _resolve_order_supplier
         seller = product_id.with_company(company_id)._select_seller(
             partner_id=partner,
             quantity=line.product_qty + procurement_uom_po_qty,
@@ -298,8 +293,9 @@ class StockRule(models.Model):
         # the common procurements values. The common values are taken from an
         # arbitrary procurement. In this case the first.
         values = values[0]
-        partner = values['supplier'].partner_id
-        currency = values['supplier'].currency_id
+
+        partner = values['procurement_partner']
+        currency_id = values['supplier'].currency_id.id if values['supplier'] else None
 
         fpos = self.env['account.fiscal.position'].with_company(company_id)._get_fiscal_position(partner)
 
@@ -312,7 +308,7 @@ class StockRule(models.Model):
             'user_id': partner.buyer_id.id,
             'picking_type_id': self.picking_type_id.id,
             'company_id': company_id.id,
-            'currency_id': currency.id or partner.with_company(company_id).property_purchase_currency_id.id or company_id.currency_id.id,
+            'currency_id': currency_id or partner.with_company(company_id).property_purchase_currency_id.id or company_id.currency_id.id,
             'dest_address_id': values.get('partner_id', False),
             'origin': ', '.join(origins),
             'payment_term_id': partner.with_company(company_id).property_supplier_payment_term_id.id,
@@ -358,3 +354,21 @@ class StockRule(models.Model):
 
     def _get_partner_id(self, values, rule):
         return values.get("supplierinfo_name") or (values.get("force_uom") and values.get("group_id") and values.get("group_id").partner_id)
+
+    def _resolve_order_supplier(self, company, product_id, partner_id=False, qty=None, uom_id=False, date_planned=None, params=False):
+        """ Flex find best supplier for product constraints following:
+        All -> drop min_qty contraint -> drop date -> drop uom -> drop params -> drop partner_id (if not in args).
+        :return: tuple (supplier, procurement_partner): A procurement partner is a PO recipient (supplier or not).
+        """
+        product = product_id.with_company(company)
+        supplier = (
+            product._select_seller(partner_id=partner_id, quantity=qty, date=date_planned, uom_id=uom_id, params=params)
+            or product._select_seller(partner_id=partner_id, quantity=None, date=date_planned, uom_id=uom_id, params=params)
+            or product._select_seller(partner_id=partner_id, quantity=None, uom_id=uom_id, params=params)
+            or product._select_seller(partner_id=partner_id, quantity=None, params=params)
+            or product._select_seller(partner_id=partner_id, quantity=None)
+        )
+        if not supplier and not partner_id:  # Last fallback, also matching expired sellers
+            supplier = product._select_seller(quantity=None) or product._prepare_sellers()[:1]
+
+        return supplier, partner_id if partner_id else supplier.partner_id
