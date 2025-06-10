@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+auth_passkey_portal.access_auth_passkey_key_portal,access_auth_passkey_key_portal,auth_passkey.model_auth_passkey_key,base.group_portal,1,1,0,0
+auth_passkey_portal.access_auth_passkey_key_create_portal,access_auth_passkey_key_create_portal,auth_passkey.model_auth_passkey_key_create,base.group_portal,1,1,1,1
