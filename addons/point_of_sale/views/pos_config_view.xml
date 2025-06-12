@@ -50,7 +50,7 @@
                                 </div>
                             </div>
                         </setting>
-                        <setting id="other_devices" string="ePos Printer" help="Connect device to your PoS without an IoT Box">
+                        <setting id="other_devices" string="Epson Printer" help="Connect device to your PoS without an IoT Box">
                             <field name="other_devices" />
                             <div class="content-group" invisible="not other_devices">
                                 <field name="epson_printer_ip" placeholder="Epson Receipt Printer IP Address" />
@@ -66,6 +66,11 @@
                             <div role="alert" class="alert alert-warning" invisible="not iface_print_via_proxy or not other_devices or epson_printer_ip in [False, '']">
                                 The Epson receipt printer will be used instead of the receipt printer connected to the IoT Box.
                             </div>
+                        </setting>
+                        <!-- Use server printer for receipts (the printer will poll a controller to retreive the receipt) -->
+                        <setting id="server_printer" string="Server Printer URL" help="Configure a printer which will retreive receipts from your database">
+                            <field name="use_server_printer"/>
+                            <field name="server_printer_url" widget="CopyClipboardChar" invisible="not use_server_printer"/>
                         </setting>
                         <setting string="IoT Box" help="Connect devices using an IoT Box">
                                 <field name="is_posbox" />

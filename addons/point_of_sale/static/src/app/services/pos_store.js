@@ -1631,6 +1631,8 @@ export class PosStore extends WithLazyGetterTrap {
         order = this.getOrder(),
         printBillActionTriggered = false,
     } = {}) {
+        debugger;
+        console.log("Printing receipt", this.printer)
         const result = await this.printer.print(
             OrderReceipt,
             {

@@ -1,6 +1,7 @@
 import { BasePrinter } from "@point_of_sale/app/utils/printer/base_printer";
 import { _t } from "@web/core/l10n/translation";
 import { getTemplate } from "@web/core/templates";
+import { rpc } from "@web/core/network/rpc";
 import { createElement, append, createTextNode } from "@web/core/utils/xml";
 
 const STATUS_ROLL_PAPER_HAS_RUN_OUT = 0x00080000;
@@ -64,7 +65,14 @@ export class EpsonPrinter extends BasePrinter {
      */
     async sendPrintingJob(img) {
         try {
-            const res = await fetch(this.address, {
+            console.debug('Sending print job to Epson printer');
+            debugger;
+            const server_p = "https://10.100.110.25:8069/point_of_sale/server_print/1/add_receipt_to_print_queue"
+            return rpc(`/point_of_sale/server_print/1/add_receipt_to_print_queue`, {
+                pos_config_id: 1,
+                receipt_to_print: img,
+            })
+            const res = await fetch(server_p, {
                 method: "POST",
                 body: img,
             });
