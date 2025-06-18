@@ -25,10 +25,7 @@ class StockMove(models.Model):
 
     @api.model
     def _prepare_merge_negative_moves_excluded_distinct_fields(self):
-        excluded_fields = super()._prepare_merge_negative_moves_excluded_distinct_fields() + ['created_purchase_line_ids']
-        if self.env['ir.config_parameter'].sudo().get_param('purchase_stock.merge_different_procurement'):
-            excluded_fields += ['procure_method']
-        return excluded_fields
+        return super()._prepare_merge_negative_moves_excluded_distinct_fields() + ['created_purchase_line_ids']
 
     @api.depends('purchase_line_id', 'purchase_line_id.product_uom_id')
     def _compute_packaging_uom_id(self):
@@ -56,12 +53,17 @@ class StockMove(models.Model):
     def _get_description(self):
         return self.purchase_line_id.name if self.purchase_line_id else super()._get_description()
 
+    def _prepare_extra_move_vals(self, qty):
+        vals = super(StockMove, self)._prepare_extra_move_vals(qty)
+        vals['purchase_line_id'] = self.purchase_line_id.id
+        return vals
+
     def _prepare_move_split_vals(self, uom_qty):
         vals = super(StockMove, self)._prepare_move_split_vals(uom_qty)
-        vals['purchase_line_id'] = self.purchase_line_id.id
         # when backordering an mto move link the bakcorder to the purchase order
         if self.procure_method == 'make_to_order' and self.created_purchase_line_ids:
             vals['created_purchase_line_ids'] = [Command.set(self.created_purchase_line_ids.ids)]
+        vals['purchase_line_id'] = self.purchase_line_id.id
         return vals
 
     def _clean_merged(self):
@@ -83,7 +85,22 @@ class StockMove(models.Model):
 
     def _is_purchase_return(self):
         self.ensure_one()
-        return self.location_dest_id.usage == "supplier" or (self.origin_returned_move_id and self.location_dest_id == self.env.ref('stock.stock_location_inter_company', raise_if_not_found=False))
+        return (
+            self.location_dest_id.usage == "supplier"
+            or (
+                self.location_dest_id.usage == "transit"
+                and not self.location_dest_id.company_id
+            )
+            or (
+                self.location_dest_id.usage == "internal"
+                and self.location_id.usage != "supplier"
+                and self.warehouse_id
+                and self.location_dest_id
+                not in self.env["stock.location"].search(
+                    [("id", "child_of", self.warehouse_id.view_location_id.id)]
+                )
+            )
+        )
 
     def _get_all_related_sm(self, product):
         return super()._get_all_related_sm(product) | self.filtered(lambda m: m.purchase_line_id.product_id == product)
