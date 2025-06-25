@@ -64,6 +64,7 @@ export function preferencesItem(env) {
             const actionDescription = await env.services.orm.call("res.users", "action_get");
             actionDescription.res_id = user.userId;
             env.services.action.doAction(actionDescription);
+            env.bus.trigger("HOME-MENU:TOGGLED");
         },
         sequence: 50,
     };
