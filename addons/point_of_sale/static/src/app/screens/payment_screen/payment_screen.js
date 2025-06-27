@@ -312,6 +312,247 @@ export class PaymentScreen extends Component {
         }
     }
 
+<<<<<<< bc6b363f556104e86a635325690a8061a9e9ff91
+||||||| 35be5c9edf637fb813025f6817c16a9f50475fa8
+    async _isOrderValid(isForceValidate) {
+        if (this.currentOrder.isRefundInProcess()) {
+            return false;
+        }
+
+        if (this.currentOrder.getOrderlines().length === 0 && this.currentOrder.isToInvoice()) {
+            this.dialog.add(AlertDialog, {
+                title: _t("Empty Order"),
+                body: _t(
+                    "There must be at least one product in your order before it can be validated and invoiced."
+                ),
+            });
+            return false;
+        }
+
+        if ((await this._askForCustomerIfRequired()) === false) {
+            return false;
+        }
+
+        if (
+            (this.currentOrder.isToInvoice() || this.currentOrder.getShippingDate()) &&
+            !this.currentOrder.getPartner()
+        ) {
+            const confirmed = await ask(this.dialog, {
+                title: _t("Please select the Customer"),
+                body: _t(
+                    "You need to select the customer before you can invoice or ship an order."
+                ),
+            });
+            if (confirmed) {
+                this.pos.selectPartner();
+            }
+            return false;
+        }
+
+        const partner = this.currentOrder.getPartner();
+        if (
+            this.currentOrder.getShippingDate() &&
+            !(partner.name && partner.street && partner.city && partner.country_id)
+        ) {
+            this.dialog.add(AlertDialog, {
+                title: _t("Incorrect address for shipping"),
+                body: _t("The selected customer needs an address."),
+            });
+            return false;
+        }
+
+        if (!this.currentOrder.presetRequirementsFilled) {
+            this.dialog.add(AlertDialog, {
+                title: _t("Customer required"),
+                body: _t("Please add a valid customer to the order."),
+            });
+            return false;
+        }
+
+        if (
+            !this.pos.currency.isZero(this.currentOrder.getTotalWithTax()) &&
+            this.currentOrder.payment_ids.length === 0
+        ) {
+            this.notification.add(_t("Select a payment method to validate the order."));
+            return false;
+        }
+
+        if (!this.currentOrder.isPaid() || this.invoicing) {
+            return false;
+        }
+
+        // The exact amount must be paid if there is no cash payment method defined.
+        if (
+            Math.abs(
+                this.currentOrder.getTotalWithTax() -
+                    this.currentOrder.getTotalPaid() +
+                    this.currentOrder.getRoundingApplied()
+            ) > 0.00001
+        ) {
+            if (!this.pos.models["pos.payment.method"].some((pm) => pm.is_cash_count)) {
+                this.dialog.add(AlertDialog, {
+                    title: _t("Cannot return change without a cash payment method"),
+                    body: _t(
+                        "There is no cash payment method available in this point of sale to handle the change.\n\n Please pay the exact amount or add a cash payment method in the point of sale configuration"
+                    ),
+                });
+                return false;
+            }
+        }
+
+        // if the change is too large, it's probably an input error, make the user confirm.
+        if (
+            !isForceValidate &&
+            this.currentOrder.getTotalWithTax() > 0 &&
+            this.currentOrder.getTotalWithTax() * 1000 < this.currentOrder.getTotalPaid()
+        ) {
+            this.dialog.add(ConfirmationDialog, {
+                title: _t("Please Confirm Large Amount"),
+                body:
+                    _t("Are you sure that the customer wants to  pay") +
+                    " " +
+                    this.env.utils.formatCurrency(this.currentOrder.getTotalPaid()) +
+                    " " +
+                    _t("for an order of") +
+                    " " +
+                    this.env.utils.formatCurrency(this.currentOrder.getTotalWithTax()) +
+                    " " +
+                    _t('? Clicking "Confirm" will validate the payment.'),
+                confirm: () => this.validateOrder(true),
+            });
+            return false;
+        }
+
+        if (!this.currentOrder._isValidEmptyOrder()) {
+            return false;
+        }
+
+        return true;
+    }
+    async _postPushOrderResolve(order, order_server_ids) {
+        return true;
+    }
+=======
+    async _isOrderValid(isForceValidate) {
+        if (this.currentOrder.isRefundInProcess()) {
+            return false;
+        }
+
+        if (this.currentOrder.getOrderlines().length === 0 && this.currentOrder.isToInvoice()) {
+            this.dialog.add(AlertDialog, {
+                title: _t("Empty Order"),
+                body: _t(
+                    "There must be at least one product in your order before it can be validated and invoiced."
+                ),
+            });
+            return false;
+        }
+
+        if ((await this._askForCustomerIfRequired()) === false) {
+            return false;
+        }
+
+        if (
+            (this.currentOrder.isToInvoice() || this.currentOrder.getShippingDate()) &&
+            !this.currentOrder.getPartner()
+        ) {
+            const confirmed = await ask(this.dialog, {
+                title: _t("Please select the Customer"),
+                body: _t(
+                    "You need to select the customer before you can invoice or ship an order."
+                ),
+            });
+            if (confirmed) {
+                this.pos.selectPartner();
+            }
+            return false;
+        }
+
+        const partner = this.currentOrder.getPartner();
+        if (
+            this.currentOrder.getShippingDate() &&
+            !(partner.name && partner.street && partner.city && partner.country_id)
+        ) {
+            this.dialog.add(AlertDialog, {
+                title: _t("Incorrect address for shipping"),
+                body: _t("The selected customer needs an address."),
+            });
+            return false;
+        }
+
+        if (!this.currentOrder.presetRequirementsFilled) {
+            const { field, message } = this.currentOrder.uiState.requiredPartnerDetails || {};
+            this.dialog.add(AlertDialog, {
+                title: field ? _t("%s required", field) : _t("Missing required"),
+                body: message || _t("Some required information is missing."),
+            });
+            return false;
+        }
+
+        if (
+            !this.pos.currency.isZero(this.currentOrder.getTotalWithTax()) &&
+            this.currentOrder.payment_ids.length === 0
+        ) {
+            this.notification.add(_t("Select a payment method to validate the order."));
+            return false;
+        }
+
+        if (!this.currentOrder.isPaid() || this.invoicing) {
+            return false;
+        }
+
+        // The exact amount must be paid if there is no cash payment method defined.
+        if (
+            Math.abs(
+                this.currentOrder.getTotalWithTax() -
+                    this.currentOrder.getTotalPaid() +
+                    this.currentOrder.getRoundingApplied()
+            ) > 0.00001
+        ) {
+            if (!this.pos.models["pos.payment.method"].some((pm) => pm.is_cash_count)) {
+                this.dialog.add(AlertDialog, {
+                    title: _t("Cannot return change without a cash payment method"),
+                    body: _t(
+                        "There is no cash payment method available in this point of sale to handle the change.\n\n Please pay the exact amount or add a cash payment method in the point of sale configuration"
+                    ),
+                });
+                return false;
+            }
+        }
+
+        // if the change is too large, it's probably an input error, make the user confirm.
+        if (
+            !isForceValidate &&
+            this.currentOrder.getTotalWithTax() > 0 &&
+            this.currentOrder.getTotalWithTax() * 1000 < this.currentOrder.getTotalPaid()
+        ) {
+            this.dialog.add(ConfirmationDialog, {
+                title: _t("Please Confirm Large Amount"),
+                body:
+                    _t("Are you sure that the customer wants to  pay") +
+                    " " +
+                    this.env.utils.formatCurrency(this.currentOrder.getTotalPaid()) +
+                    " " +
+                    _t("for an order of") +
+                    " " +
+                    this.env.utils.formatCurrency(this.currentOrder.getTotalWithTax()) +
+                    " " +
+                    _t('? Clicking "Confirm" will validate the payment.'),
+                confirm: () => this.validateOrder(true),
+            });
+            return false;
+        }
+
+        if (!this.currentOrder._isValidEmptyOrder()) {
+            return false;
+        }
+
+        return true;
+    }
+    async _postPushOrderResolve(order, order_server_ids) {
+        return true;
+    }
+>>>>>>> a020bed53c968ed889caa8c09ca9f85b9308fb3f
     async sendPaymentRequest(line) {
         // Other payment lines can not be reversed anymore
         this.pos.paymentTerminalInProgress = true;
