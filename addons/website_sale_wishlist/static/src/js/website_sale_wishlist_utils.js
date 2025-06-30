@@ -48,12 +48,14 @@ function removeWishlistProduct(productId) {
 function updateWishlistNavBar() {
     const wishlistProductIds = getWishlistProductIds();
     const wishButton = document.querySelector('.o_wsale_my_wish');
-    if (wishButton.classList.contains('o_wsale_my_wish_hide_empty')) {
-        wishButton.classList.toggle('d-none', !wishlistProductIds.length);
-    }
-    wishButton.querySelector('.my_wish_quantity').textContent = `${wishlistProductIds.length}`;
-    const wishlistQuantity = document.querySelector('.my_wish_quantity');
-    wishlistQuantity.classList.toggle('d-none', !wishlistProductIds.length);
+    wishButton.querySelector('.my_wish_quantity').textContent = `${wishlistProductIds.length > 0 ? wishlistProductIds.length : ''}`;
+}
+
+function updateWishlistView() {
+    const wishlistProductIDs = getWishlistProductIds();
+    const wishlistEmptyEl = document.querySelector('#empty-wishlist-message');
+
+    wishlistEmptyEl.classList.toggle('d-none', wishlistProductIDs.length > 0);
 }
 
 /**
@@ -74,4 +76,5 @@ export default {
     removeWishlistProduct: removeWishlistProduct,
     updateWishlistNavBar: updateWishlistNavBar,
     updateDisabled: updateDisabled,
+    updateWishlistView: updateWishlistView,
 };
