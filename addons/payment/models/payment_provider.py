@@ -108,6 +108,10 @@ class PaymentProvider(models.Model):
         relation='payment_country_rel',
         column1='payment_id',
         column2='country_id',
+        compute='_compute_availability_fields',
+        store=True,
+        readonly=False,
+        context={'active_test': False},
     )
     available_currency_ids = fields.Many2many(
         string="Currencies",
@@ -117,7 +121,7 @@ class PaymentProvider(models.Model):
         relation='payment_currency_rel',
         column1="payment_provider_id",
         column2="currency_id",
-        compute='_compute_available_currency_ids',
+        compute='_compute_availability_fields',
         store=True,
         readonly=False,
         context={'active_test': False},
@@ -127,6 +131,9 @@ class PaymentProvider(models.Model):
         help="The maximum payment amount that this payment provider is available for. Leave blank "
              "to make it available for any payment amount.",
         currency_field='main_currency_id',
+        compute='_compute_availability_fields',
+        store=True,
+        readonly=False,
     )
 
     # Message fields
@@ -188,21 +195,41 @@ class PaymentProvider(models.Model):
 
     # === COMPUTE METHODS === #
 
-    @api.depends('code')
-    def _compute_available_currency_ids(self):
-        """ Compute the available currencies based on their support by the providers.
+    @api.depends("code")
+    def _compute_availability_fields(self):
+        """Compute all the available fields (currencies, countries, maximum amounts) based on their support by the providers.
 
-        If the provider does not filter out any currency, the field is left empty for UX reasons.
+        If the provider does not filter out any records, the field is left empty for UX reasons.
 
         :return: None
         """
-        all_currencies = self.env['res.currency'].with_context(active_test=False).search([])
+        all_currencies = (
+            self.env["res.currency"].with_context(active_test=False).search([])
+        )
+        all_countries = (
+            self.env["res.country"].with_context(active_test=False).search([])
+        )
         for provider in self:
+            # -- supported_currencies -- #
             supported_currencies = provider._get_supported_currencies()
-            if supported_currencies < all_currencies:  # Some currencies have been filtered out.
+            if (
+                supported_currencies < all_currencies
+            ):  # Some currencies have been filtered out.
                 provider.available_currency_ids = supported_currencies
             else:
                 provider.available_currency_ids = None
+
+            # -- available_country_ids -- #
+            available_country_ids = provider._get_supported_countries()
+            if (
+                available_country_ids < all_countries
+            ):  # Some countries have been filtered out.
+                provider.available_country_ids = available_country_ids
+            else:
+                provider.available_country_ids = None
+
+            # -- maximum_amount -- #
+            provider.maximum_amount = provider._get_maximum_amount()
 
     def _get_supported_currencies(self):
         """Return the supported currencies for the payment provider.
@@ -217,7 +244,36 @@ class PaymentProvider(models.Model):
         :rtype: res.currency
         """
         self.ensure_one()
-        return self.env['res.currency'].with_context(active_test=False).search([])
+        return self.env["res.currency"].with_context(active_test=False).search([])
+
+    def _get_supported_countries(self):
+        """Return the supported countries for the payment provider.
+
+        By default, all countries are considered supported, including the inactive ones. For a
+        provider to filter out specific countries, it must override this method and return the
+        subset of supported countries.
+
+        Note: `self.ensure_one()`
+
+        :return: The supported countries.
+        :rtype: res.country
+        """
+        self.ensure_one()
+        return self.env["res.country"].with_context(active_test=False).search([])
+
+    def _get_maximum_amount(self):
+        """Return the maximum amount for the payment provider.
+
+        By default, no maximum amount is set. For a provider to specify a maximum amount, it must
+        override this method and return the desired value.
+
+        Note: `self.ensure_one()`
+
+        :return: The maximum amount or None.
+        :rtype: float | None
+        """
+        self.ensure_one()
+        return
 
     @api.depends('state', 'module_state')
     def _compute_color(self):

@@ -62,7 +62,10 @@ export class PosPayment extends Base {
     handlePaymentResponse(isPaymentSuccessful) {
         if (isPaymentSuccessful) {
             this.setPaymentStatus("done");
-            if (this.payment_method_id.payment_method_type !== "qr_code") {
+            if (
+                this.payment_method_id.payment_method_type !== "qr_code" &&
+                this.payment_method_id.payment_method_type !== "instant_qr"
+            ) {
                 this.can_be_reversed = this.payment_method_id.payment_terminal.supports_reversals;
             }
         } else {

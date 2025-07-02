@@ -508,7 +508,8 @@ export class PosOrder extends Base {
 
             if (
                 (payment_method.payment_terminal && !this.isRefund) ||
-                payment_method.payment_method_type === "qr_code"
+                payment_method.payment_method_type === "qr_code" ||
+                payment_method.payment_method_type === "instant_qr"
             ) {
                 newPaymentLine.setPaymentStatus("pending");
             }

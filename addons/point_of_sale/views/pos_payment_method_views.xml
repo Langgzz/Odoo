@@ -10,10 +10,39 @@
                     <field name="active" invisible="1"/>
                     <field name="type" invisible="1"/>
                     <field name="default_pos_receivable_account_name" invisible="1" />
+                    <widget invisible="not use_payment_terminal or instant_qr_usage != 'sticker'"
+                            name="accordeon_alert"
+                            decoration="warning"
+                            icon="fa-exclamation-triangle"
+                            header="&lt;strong class='d-block fs-4'&gt;A static QR code must not be shared across multiple checkouts.&lt;/strong&gt;
+                                    &lt;p&gt;
+                                        This type of QR code is tied to a specific payment method within a given Point of Sale configuration.
+                                        If multiple orders are sent at the same time to the same QR code, the system can no longer reliably match the received payment to the correct order.
+                                    &lt;/p&gt;"
+                            body="  &lt;p&gt;
+                                        &lt;strong class='d-block fs-5'&gt;Example:&lt;/strong&gt;
+                                        You have a food truck with two checkout counters, but only one payment method using the same sticker.
+                                        If two orders are sent simultaneously to this QR code, it's no longer possible to confidently associate the scanned payment with the right order — which can result in a customer paying for someone else’s order.
+                                    &lt;/p&gt;
+
+                                    &lt;p&gt;
+                                        &lt;strong class='d-block fs-5'&gt;To avoid this situation:&lt;/strong&gt;
+                                        &lt;ul&gt;
+                                            &lt;li&gt;Duplicate the payment method and use one for each checkout counter.&lt;/li&gt;
+                                            &lt;li&gt;Or set up a separate Point of Sale for each checkout, each with its own payment method.&lt;/li&gt;
+                                        &lt;/ul&gt;
+                                    &lt;/p&gt;
+
+                                    &lt;p&gt;
+                                        The goal is to have &lt;strong&gt;one QR sticker per checkout.&lt;/strong&gt;
+                                    &lt;/p&gt;"/>
+
                     <div class="d-flex justify-content-between">
                         <div class="oe_title">
                             <label for="name"/>
-                            <h1><field name="name" placeholder="e.g. Cash" class="oe_inline"/></h1>
+                            <h1>
+                                <field name="name" placeholder="e.g. Cash" class="oe_inline"/>
+                            </h1>
                         </div>
                         <field name="image" class="oe_avatar" widget='image'/>
                     </div>
@@ -33,8 +62,12 @@
                                 <field name="payment_method_type" />
                                 <field name="use_payment_terminal" string="Integrate with" invisible="hide_use_payment_terminal"/>
                                 <field name="qr_code_method" invisible="hide_qr_code_method" required="payment_method_type == 'qr_code'"/>
+                                <field name="instant_qr_usage" invisible="not use_payment_terminal or payment_method_type != 'instant_qr'"/>
+                                <field name="instant_qr_sticker_size" invisible="not use_payment_terminal or payment_method_type != 'instant_qr' or instant_qr_usage != 'sticker'"/>
+                                <button name="download_sticker" type="object" string="Download Sticker" class="btn btn-primary" invisible="not use_payment_terminal or payment_method_type != 'instant_qr' or instant_qr_usage != 'sticker'"/>
                             </group>
-                            <widget name="pos_payment_provider_cards" invisible="use_payment_terminal or payment_method_type != 'terminal'" />
+                            <widget name="pos_payment_provider_cards" options="{ 'payment_method_types': ['terminal']}" invisible="use_payment_terminal or payment_method_type != 'terminal'" />
+                            <widget name="pos_payment_provider_cards" options="{ 'payment_method_types': ['instant_qr']}" invisible="use_payment_terminal or payment_method_type != 'instant_qr'" />
                         </div>
                     </group>
                 </sheet>
@@ -68,7 +101,7 @@
                 <field name="name"/>
                 <field name="receivable_account_id" groups="account.group_account_readonly" />
                 <group>
-                    <filter name="group_by_receivable_account" string="Account" domain="[]"  context="{'group_by':'receivable_account_id'}"/>
+                    <filter name="group_by_receivable_account" string="Account" domain="[]" context="{'group_by':'receivable_account_id'}"/>
                     <filter name="group_by_pos_config" string="Point of Sale" domain="[]" context="{'group_by':'config_ids'}"/>
                     <filter name="group_by_method_name" string="Method Name" domain="[]" context="{'group_by':'name'}"/>
                     <filter name="group_by_journal_id" string="Journal" domain="[]" context="{'group_by':'journal_id'}"/>

@@ -164,7 +164,7 @@ export class PaymentScreen extends Component {
             if (
                 paymentMethod.use_payment_terminal &&
                 !this.isRefundOrder &&
-                paymentMethod.payment_terminal.fastPayments
+                paymentMethod.payment_terminal?.fastPayments
             ) {
                 const newPaymentLine = this.paymentLines.at(-1);
                 this.sendPaymentRequest(newPaymentLine);
@@ -278,6 +278,16 @@ export class PaymentScreen extends Component {
             this.numberBuffer.reset();
             return;
         }
+
+        if (line.payment_method_id.payment_method_type === "instant_qr") {
+            this.sendPaymentCancel(line).then(() => {
+                this.pos.paymentTerminalInProgress = false;
+                this.currentOrder.removePaymentline(line);
+                this.numberBuffer.reset();
+            });
+            return;
+        }
+
         // If a paymentline with a payment terminal linked to
         // it is removed, the terminal should get a cancel
         // request.
@@ -313,6 +323,21 @@ export class PaymentScreen extends Component {
     }
 
     async sendPaymentRequest(line) {
+        if (
+            line.payment_method_id.payment_method_type === "instant_qr" &&
+            line.payment_method_id.instant_qr_usage === "sticker" &&
+            this.pos.stickerPaymentsInProgress.has(line.payment_method_id.id)
+        ) {
+            this.dialog.add(AlertDialog, {
+                title: _t("Error"),
+                body: _t(
+                    `There is already a payment in progress for this sticker (%s).`,
+                    line.payment_method_id.name
+                ),
+            });
+            return;
+        }
+
         // Other payment lines can not be reversed anymore
         this.pos.paymentTerminalInProgress = true;
         this.numberBuffer.capture();
@@ -321,30 +346,66 @@ export class PaymentScreen extends Component {
         });
 
         let isPaymentSuccessful = false;
+        // QR Code
         if (line.payment_method_id.payment_method_type === "qr_code") {
             const resp = await this.pos.showQR(line);
             isPaymentSuccessful = line.handlePaymentResponse(resp);
-        } else {
+        }
+
+        // Instant QR Code
+        else if (line.payment_method_id.payment_method_type === "instant_qr") {
+            isPaymentSuccessful = await this.processInstantQRPayment(line);
+        }
+
+        // Other
+        else {
             isPaymentSuccessful = await line.pay();
         }
 
         // Automatically validate the order when after an electronic payment,
         // the current order is fully paid and due is zero.
+        if (isPaymentSuccessful) {
+            this.autoValidateOrder({
+                currentOrder: line.pos_order_id,
+                paymentMethod: line.payment_method_id,
+                line: line,
+            });
+        }
+    }
+    autoValidateOrder({
+        paymentMethod,
+        currentOrder: _currentOrder,
+        isForceValidate = false,
+        line = null,
+    } = {}) {
         this.pos.paymentTerminalInProgress = false;
+        if (paymentMethod && paymentMethod.payment_method_type === "instant_qr") {
+            this.closeQRCustomerDisplay(line);
+            this.pos.stickerPaymentsInProgress.delete(paymentMethod.id);
+        }
         const config = this.pos.config;
         const currency = this.pos.currency;
-        const currentOrder = line.pos_order_id;
+        const currentOrder = _currentOrder || this.currentOrder;
         if (
-            isPaymentSuccessful &&
             currentOrder.isPaid() &&
             currency.isZero(currentOrder.getDue()) &&
             config.auto_validate_terminal_payment &&
             !currentOrder.isRefundInProcess()
         ) {
-            this.validateOrder(false);
+            this.validateOrder(isForceValidate);
         }
     }
     async sendPaymentCancel(line) {
+        // Instant QR
+        if (line.payment_method_id.payment_method_type === "instant_qr") {
+            const cancelSuccess = await this.sendPaymentCancelToProvider(line);
+            if (cancelSuccess) {
+                this.finalizePaymentLineCancellation(line);
+            }
+            return;
+        }
+
+        // Terminal
         const payment_terminal = line.payment_method_id.payment_terminal;
         line.setPaymentStatus("waitingCancel");
         const isCancelSuccessful = await payment_terminal.sendPaymentCancel(
@@ -358,7 +419,23 @@ export class PaymentScreen extends Component {
             line.setPaymentStatus("waitingCard");
         }
     }
+
+    finalizePaymentLineCancellation(line) {
+        line.setPaymentStatus("retry");
+        this.pos.paymentTerminalInProgress = false;
+        this.closeQRCustomerDisplay(line);
+        this.pos.stickerPaymentsInProgress.delete(line.payment_method_id.id);
+    }
+
     async sendPaymentReverse(line) {
+        // Instant QR
+        if (line.payment_method_id.payment_method_type === "instant_qr") {
+            line.setAmount(0);
+            line.setPaymentStatus("reversed");
+            return;
+        }
+
+        // Terminal
         const payment_terminal = line.payment_method_id.payment_terminal;
         line.setPaymentStatus("reversing");
 
@@ -373,6 +450,48 @@ export class PaymentScreen extends Component {
     }
     async sendForceDone(line) {
         line.setPaymentStatus("done");
+    }
+
+    sendPaymentConfirm(line) {
+        if (line.payment_method_id.payment_method_type === "instant_qr") {
+            line.setPaymentStatus("done");
+            this.autoValidateOrder({
+                currentOrder: line.pos_order_id,
+                paymentMethod: line.payment_method_id,
+                line: line,
+            });
+        }
+    }
+
+    async processInstantQRPayment(line) {
+        return false;
+    }
+
+    async sendPaymentCancelToProvider(line) {
+        return false;
+    }
+
+    sendQRToCustomerDisplay(line) {
+        if (!line) {
+            return;
+        }
+
+        line.qrPaymentData?.close();
+        line.qrPaymentData = {
+            qrCode: line.qr_code,
+            name: line.payment_method_id.name,
+            amount: this.env.utils.formatCurrency(line.getAmount()),
+            close: () => {},
+        };
+    }
+
+    closeQRCustomerDisplay(line) {
+        if (!line) {
+            return;
+        }
+
+        line.qrPaymentData?.close();
+        line.qrPaymentData = null;
     }
 }
 
