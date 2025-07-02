@@ -704,6 +704,14 @@ class MailComposeMessage(models.TransientModel):
         self._action_schedule_message()
         return {'type': 'ir.actions.act_window_close'}
 
+    def _get_additional_schedule_message_create_values(self, post_values):
+        """ Override this method to add additional values to the 'mail.scheduled.message' record creation.
+            This is useful for custom modules that need to add specific fields to the scheduled message.
+            :param post_values: dict of post values to be used for the scheduled message
+            :return: dict of additional values to be added to the scheduled message creation
+        """
+        return {}
+
     def _action_schedule_message(self):
         """ Create a 'scheduled message' to be posted automatically later. """
         # currently only allowed in mono-comment mode
@@ -731,6 +739,7 @@ class MailComposeMessage(models.TransientModel):
                 'scheduled_date': post_values.pop('scheduled_date'),
                 'send_context': cleaned_ctx,
                 'subject': post_values.pop('subject'),
+                **self._get_additional_schedule_message_create_values(post_values),
                 'notification_parameters': json.dumps(post_values),  # last to not include popped post_values
             })
         return self.env['mail.scheduled.message'].create(create_values)
