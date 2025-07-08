@@ -71,7 +71,7 @@ class TestFiscalPosition(common.TransactionCase):
                 message)
 
         # Lower sequence = higher precedence if country/group and VAT matches
-        self.assertFalse(self.ben.vat) # No VAT set
+        self.assertFalse(self.ben.vat)  # No VAT set
         assert_fp(self.ben, self.be_nat, "BE-NAT should match before EU-INTRA due to lower sequence")
 
         # Zip range
@@ -197,7 +197,6 @@ class TestFiscalPosition(common.TransactionCase):
         # Billing (VAT/country) : NL/NL
         # Delivery (VAT/country) : NL/NL
         # Expected FP : Régime Intra-Communautaire
-        res = self.env['account.fiscal.position']._get_fiscal_position(partner_nl_vat, partner_nl_vat)
         self.assertEqual(
             self.env['account.fiscal.position']._get_fiscal_position(partner_nl_vat, partner_nl_vat),
             fp_eu_intra
