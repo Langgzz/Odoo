@@ -8,10 +8,12 @@ export class ProductRow extends Component {
         id: Number,
         display_name: String,
         website_url: String,
+        image_url: String,
         price: Number,
         strikethrough_price: { type: Number, optional: true },
         prevent_zero_price_sale: Boolean,
         currency_id: Number,
+        bus: Object,
     };
 
     /**
@@ -19,7 +21,7 @@ export class ProductRow extends Component {
      */
     removeProduct() {
         comparisonUtils.removeComparisonProduct(this.props.id);
-        this.env.bus.dispatchEvent(
+        this.props.bus.dispatchEvent(
             new CustomEvent('comparison_products_changed', { bubbles: true })
         );
     }
