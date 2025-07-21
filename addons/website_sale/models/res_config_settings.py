@@ -138,7 +138,7 @@ class ResConfigSettings(models.TransientModel):
     @api.depends('website_domain')
     def _compute_meta_xml_url(self):
         for config in self:
-            config.meta_xml_url = urljoin(config.get_base_url(), '/meta.xml')
+            config.meta_xml_url = url_join(config.get_base_url(), '/meta.xml')
 
     def _inverse_account_on_checkout(self):
         for record in self:

@@ -17,20 +17,21 @@ class CommonProductFeedXmlFeed(WebsiteSaleFeedCommon, HttpCase):
     def test_xml_accessible_if_setting_enabled(self, response):
         self.assertEqual(200, response.status_code)
 
-    def test_xml_not_found_if_setting_disabled(self):
-        self.enabled_flag_name = False
+    def test_xml_not_found_if_setting_disabled(self, feed_type):
 
         with self.assertRaises(NotFound), MockRequest(
             self.env,
             website=self.website,
             website_sale_current_pl=self.pricelist.id,
         ):
-            self.WebsiteSaleFeedController._render_feed(
-                pricelist_name_ilike=None,
-                template=None,
-                item_fn=None,
-                enabled_feed=self.enabled_flag_name,
-            )
+            if feed_type == "gmc":
+                self.website.enabled_gmc_src = False
+                self.WebsiteSaleFeedController.gmc_feed()
+            elif feed_type == "meta":
+                self.website.enabled_meta_src = False
+                self.WebsiteSaleFeedController.meta_feed()
+            else:
+                raise ValueError(f"Unsupported feed_type: {feed_type}")
 
     def test_correct_xml_format(self, response):
         feed_xml = etree.XML(response.content)  # assert valid xml
@@ -241,8 +242,9 @@ class CommonProductFeedXmlFeed(WebsiteSaleFeedCommon, HttpCase):
 
     def test_all_product_xml_feed(self):
         response = self.url_open(self.feed_url)
+        feed_type = self.feed_type
         self.test_xml_accessible_if_setting_enabled(response)
-        self.test_xml_not_found_if_setting_disabled()
+        self.test_xml_not_found_if_setting_disabled(feed_type)
         self.test_correct_xml_format(response)
         self.test_xml_localization()
         self.test_feed_items_use_internal_reference_if_exists()
