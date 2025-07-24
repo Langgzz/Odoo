@@ -276,4 +276,29 @@ export class MailActivity extends models.ServerModel {
         }
         return "overdue";
     }
+
+    // Override the read method to compute activity_type_id when needed
+    read(ids, options = {}) {
+        const result = super.read(ids, options);
+        
+        for (const record of result) {
+            if (record.activity_ids && Array.isArray(record.activity_ids)) {
+                const activities = this.env["mail.activity"].browse(record.activity_ids)
+                    .filter(a => a.active !== false);
+                
+                if (activities.length > 0) {
+                    const sortedActivities = activities.sort((a, b) => {
+                        const dateA = a.date_deadline ? deserializeDate(a.date_deadline) : new Date('9999-12-31');
+                        const dateB = b.date_deadline ? deserializeDate(b.date_deadline) : new Date('9999-12-31');
+                        return dateA - dateB;
+                    });
+                    record.activity_type_id = [sortedActivities[0].activity_type_id, "Activity Type Name"];
+                } else {
+                    record.activity_type_id = false;
+                }
+            }
+        }
+        
+        return result;
+    }
 }
