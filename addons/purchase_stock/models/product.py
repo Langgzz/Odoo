@@ -31,6 +31,7 @@ class ProductProduct(models.Model):
     @api.depends("qty_available", "outgoing_qty", "incoming_qty", "monthly_demand")
     @api.depends_context("suggest_based_on", "suggest_number_days", "suggest_multiplier", "warehouse_id")
     def _compute_suggested_quantity(self):
+        """ IMPROVE: computes too many time for one suggestion """
         ctx = self.env.context
         for product in self.with_context(ctx):
             if not ctx.get("suggest_based_on"):
