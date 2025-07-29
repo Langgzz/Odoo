@@ -546,7 +546,6 @@ class MrpSubcontractingPurchaseTest(TestMrpSubcontractingCommon):
             max(Vendor lead time, Manufacturing lead time + DTPMO) + Days to Purchase + Purchase security lead time
         """
         rule = self.env['stock.rule'].search([('action', '=', 'buy')], limit=1)
-        self.env.company.manufacturing_lead = 114514   # should never be used
 
         self.env.company.days_to_purchase = 2
         # Case 1 Vendor lead time >= Manufacturing lead time + DTPMO
@@ -572,7 +571,6 @@ class MrpSubcontractingPurchaseTest(TestMrpSubcontractingCommon):
         while the resupply availability should be based on the calculated dtpmo.
         """
         # should never be used
-        self.env.company.manufacturing_lead = 114514
         # should be added in all cases
         self.env.company.days_to_purchase = 5
 
