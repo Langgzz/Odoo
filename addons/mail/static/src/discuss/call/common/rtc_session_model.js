@@ -75,6 +75,7 @@ export class RtcSession extends Record {
         onUpdate() {
             if (this.isTalking && !this.isMute) {
                 this.talkingTime = this.store.nextTalkingTime++;
+                this.updateTalkingFocus();
             }
         },
     });
@@ -154,6 +155,26 @@ export class RtcSession extends Record {
     getStream(type) {
         const isActive = type === "camera" ? this.is_camera_on : this.is_screen_sharing_on;
         return isActive && this.videoStreams.get(type);
+    }
+
+    updateTalkingFocus() {
+        if (!this.channel.eq(this.store.rtc?.channel)) {
+            // only makes sense in the current channel
+            return;
+        }
+        if (this.eq(this.store.rtc.selfSession)) {
+            // no autofocus on self
+            return;
+        }
+        if (!this.channel.activeRtcSession) {
+            // if we are not already in focus mode, do not force focus
+            return;
+        }
+        if (this.isTalking) {
+            this.channel.updateCallFocusStack(this, { add: true });
+            return;
+        }
+        this.channel.updateCallFocusStack(this, { add: false });
     }
 
     /**
