@@ -56,6 +56,12 @@
             >
                 <Img attrs="{ style: 'width: 100%;' }" src="'/website/static/src/img/snippets_options/footer_template_mega_columns.svg'"/>
             </BuilderSelectItem>
+            <BuilderSelectItem title.translate="Mega Links"
+                actionParam="{ view: 'website.template_footer_mega_links', vars: { 'footer-template': 'mega_links' } }"
+                id="'footer_mega_links_opt'"
+            >
+                <Img attrs="{ style: 'width: 100%;' }" src="'/website/static/src/img/snippets_options/footer_template_mega_links.svg'"/>
+            </BuilderSelectItem>
         </BuilderSelect>
     </BuilderRow>
 </t>
