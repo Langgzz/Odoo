@@ -44,6 +44,12 @@
             >
                 <Img attrs="{ style: 'width: 100%;' }" src="'/website/static/src/img/snippets_options/footer_template_headline.svg'"/>
             </BuilderSelectItem>
+            <BuilderSelectItem title.translate="Mega"
+                actionParam="{ view: 'website.template_footer_mega', vars: { 'footer-template': 'mega' } }"
+                id="'footer_mega_opt'"
+            >
+                <Img attrs="{ style: 'width: 100%;' }" src="'/website/static/src/img/snippets_options/footer_template_mega.svg'"/>
+            </BuilderSelectItem>
         </BuilderSelect>
     </BuilderRow>
 </t>
