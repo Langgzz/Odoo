@@ -265,3 +265,57 @@ class TestRelatedTranslation(odoo.tests.TransactionCase):
         self.assertEqual(self.test3.with_context(lang='en_US').mapped('related_id.name'), ['New knife'])
         self.assertEqual(self.test3.with_context(lang='fr_FR').mapped('name'), ['Nouveau couteau'])
         self.assertEqual(self.test3.with_context(lang='fr_FR').mapped('related_id.name'), ['Nouveau couteau'])
+
+    def test_new_records(self):
+        self.env['res.lang']._activate_lang('nl_NL')
+        model = self.env['test_new_api.related_translation_1']
+
+        # The value in env lang should persist after reading the second lang value
+        record_en = model.new({'name': 'en'})
+        record_fr = record_en.with_context(lang='fr_FR')
+        record_nl = record_fr.with_context(lang='nl_NL')
+        self.assertEqual(record_fr.name, 'en')
+        self.assertEqual(record_en.name, 'en')
+
+        record_fr.name = 'fr'
+        self.assertEqual(record_en.name, 'en')
+        self.assertEqual(record_fr.name, 'fr')
+        self.assertEqual(record_nl.name, 'en')
+
+        # The value in second lang should persist after reading the env lang value
+        record_fr = model.with_context(lang='fr_FR').new({'name': 'fr'})
+        record_en = record_fr.with_context(lang=None)
+        record_nl = record_fr.with_context(lang='nl_NL')
+        self.assertEqual(record_en.name, 'fr')
+        self.assertEqual(record_nl.name, 'fr')
+        self.assertEqual(record_fr.name, 'fr')
+
+        # get() on a third language should fallback to the value in en_US that was set by default
+        record_fr = model.with_context(lang='fr_FR').new({'name': 'fr'})
+        record_en = record_fr.with_context(lang=None)
+        record_nl = record_fr.with_context(lang='nl_NL')
+        self.assertEqual(record_nl.name, 'fr')
+        self.assertEqual(record_fr.name, 'fr')
+        self.assertEqual(record_en.name, 'fr')
+
+        # _update_cache should not nullify the values in other langs
+        record_en = model.new({'name': 'en'})
+        record_fr = record_en.with_context(lang='fr_FR')
+        record_fr._update_cache({'name': 'fr'}, validate=False)
+        self.assertEqual(record_en.name, 'en')
+        self.assertEqual(record_fr.name, 'fr')
+
+        # update should not nullify the values in other langs
+        record_en = model.new({'name': 'en'})
+        record_fr = record_en.with_context(lang='fr_FR')
+        record_fr.name = 'fr'
+        self.assertEqual(record_en.name, 'en')
+        self.assertEqual(record_fr.name, 'fr')
+
+        # check with computed field
+        child_en = self.env['test_new_api.related_translation_2'].new({'related_id': record_en.id})
+        child_fr = child_en.with_context(lang='fr_FR')
+        self.assertEqual(child_fr.name, 'fr')
+        self.assertEqual(child_en.name, 'en')
+        self.assertEqual(child_fr.computed_name, 'fr')
+        self.assertEqual(child_en.computed_name, 'en')
