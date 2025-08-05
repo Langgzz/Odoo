@@ -537,6 +537,26 @@ class TestMrpAccountMove(TestAccountMoveStockCommon):
             {'account_id': self.env.company.account_production_wip_account_id.id,          'debit': 0.0, 'credit': 0.0},
         ])
 
+        # post a WIP for a valid MO - no WO time completed, but time running, components consumed => components to debit/credit
+        mo.workorder_ids.button_start()
+        wizard = Form(self.env['mrp.account.wip.accounting'].with_context({'active_ids': [mo.id]}))
+        wizard.save().confirm()
+        wip_empty_entries_2 = self.env['account.move'].search([('ref', 'ilike', 'WIP - ' + mo.name), ('id', 'not in', wip_empty_entries.ids)])
+        self.assertEqual(len(wip_empty_entries_2), 2, "Should be 2 journal entries: 1 for the WIP accounting + 1 for their reversals")
+        self.assertEqual(wip_empty_entries_2[0].wip_production_count, 1, "WIP MOs should be linked to entries even if no 'done' work")
+        self.assertEqual(len(wip_empty_entries_2.line_ids), 6, "Should be 3 lines per journal entry: 1 for 'Component Value', 1 for '(WO) overhead', 1 for WIP")
+        self.assertRecordValues(wip_empty_entries_2.line_ids, [
+            {'account_id': self.default_sv_account_id,                                     'debit': 10.0,    'credit':  0.0},
+            {'account_id': self.env.company.account_production_wip_overhead_account_id.id, 'debit':  0.0,    'credit':  0.0},
+            {'account_id': self.env.company.account_production_wip_account_id.id,          'debit':  0.0,    'credit': 10.0},
+            {'account_id': self.default_sv_account_id,                                     'debit':  0.0,    'credit': 10.0},
+            {'account_id': self.env.company.account_production_wip_overhead_account_id.id, 'debit':  0.0,    'credit':  0.0},
+            {'account_id': self.env.company.account_production_wip_account_id.id,          'debit': 10.0,    'credit':  0.0},
+        ])
+        mo.workorder_ids.button_pending()
+        mo.workorder_ids._set_duration()
+        wip_empty_entries |= wip_empty_entries_2
+
         # WO time completed + components consumed
         mo_form = Form(mo)
         mo_form.qty_producing = mo.product_qty
