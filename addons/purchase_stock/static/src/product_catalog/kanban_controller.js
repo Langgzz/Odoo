@@ -19,12 +19,12 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
     setup() {
         super.setup();
         this.state = useState({
-            basedOn: "one_month",
-            numberOfDays: 7,
+            numberOfDays: this.props.context.vendor_suggest_days,
+            basedOn: this.props.context.vendor_suggest_based_on,
+            percentFactor: this.props.context.vendo_suggest_percent,
+            estimatedPrice: 0.0,
             currencyId: this.props.context.product_catalog_currency_id,
             digits: this.props.context.product_catalog_digits,
-            percentFactor: 100,
-            estimatedPrice: 0.0,
             vendorName: this.props.context.vendor_name,
             suggestToggle: this._loadSuggestToggleState(), // defaults to isOn = true
         });
@@ -42,7 +42,7 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
                 suggest_ctx: this._getCatalogContext(),
             });
             await this._reload_grid();
-        }, 300);  // Enough to type eg. 110 in percent input without rendering 3 times
+        }, 300); // Enough to type eg. 110 in percent input without rendering 3 times
 
         useEffect(
             () => {
