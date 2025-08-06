@@ -57,7 +57,7 @@ class AccountEdiXmlUbl_Nl(models.AbstractModel):
     # EXPORT: Templates
     # -------------------------------------------------------------------------
 
-    def _get_customization_id(self):
+    def _get_customization_id(self, is_self_billed=False):
         return 'urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0'
 
     def _add_invoice_header_nodes(self, document_node, vals):

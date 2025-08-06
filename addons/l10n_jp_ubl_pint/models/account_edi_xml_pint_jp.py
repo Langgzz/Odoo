@@ -30,7 +30,7 @@ class AccountEdiXmlPint_Jp(models.AbstractModel):
             for subtotal_vals in vals.get('tax_subtotal_vals', []):
                 subtotal_vals['currency_dp'] = invoice.currency_id.decimal_places
 
-    def _get_customization_id(self):
+    def _get_customization_id(self, is_self_billed=False):
         return 'urn:peppol:pint:billing-1@jp-1'
 
     def _add_invoice_header_nodes(self, document_node, vals):

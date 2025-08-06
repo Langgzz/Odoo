@@ -53,7 +53,7 @@ class AccountEdiXmlPint_My(models.AbstractModel):
     # EXPORT: Templates
     # -------------------------------------------------------------------------
 
-    def _get_customization_id(self):
+    def _get_customization_id(self, is_self_billed=False):
         return 'urn:peppol:pint:billing-1@my-1'
 
     def _add_invoice_header_nodes(self, document_node, vals):

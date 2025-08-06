@@ -45,8 +45,16 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
     # EXPORT: Templates for invoice header nodes
     # -------------------------------------------------------------------------
 
-    def _get_customization_id(self):
-        return 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0'
+    def _add_invoice_config_vals(self, vals):
+        super()._add_invoice_config_vals(vals)
+        invoice = vals['invoice']
+        vals['is_self_billed'] = invoice.is_purchase_document()
+
+    def _get_customization_id(self, is_self_billed=False):
+        if is_self_billed:
+            return 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0'
+        else:
+            return 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0'
 
     def _add_invoice_header_nodes(self, document_node, vals):
         # Call the parent method from UBL 2.1
