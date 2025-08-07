@@ -1,4 +1,5 @@
 import { Component, onWillUpdateProps, useEffect, useRef, useState } from "@odoo/owl";
+import { useBus } from "@web/core/utils/hooks";
 
 /**
  * A notebook component that will render only the current page and allow
@@ -70,8 +71,19 @@ export class Notebook extends Component {
     setup() {
         this.activePane = useRef("activePane");
         this.pages = this.computePages(this.props);
-        this.state = useState({ currentPage: null });
+        this.state = useState({ currentPage: null, invalidPages: [] });
         this.state.currentPage = this.computeActivePage(this.props.defaultPage, true);
+        useBus(this.env.bus, "RECORD:INVALID_FIELDS", (ev) => {
+            const invalidFields = ev.detail.fields;
+            const invalidPages = [];
+            for (const page of this.navItems) {
+                const invalid = page[1].fieldnames.some((n) => invalidFields.has(n));
+                if (invalid) {
+                    invalidPages.push(page[0]);
+                }
+            }
+            this.state.invalidPages = invalidPages;
+        });
         useEffect(
             () => {
                 this.props.onPageUpdate(this.state.currentPage);
@@ -84,6 +96,7 @@ export class Notebook extends Component {
                 this.props.defaultPage !== nextProps.defaultPage || !this.defaultVisible;
             this.pages = this.computePages(nextProps);
             this.state.currentPage = this.computeActivePage(nextProps.defaultPage, activateDefault);
+            this.state.invalidPages = [];
         });
     }
 
