@@ -132,7 +132,7 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_search", 
                 }
             },
         },
-        ...setSuggestParameters({ basedOn: "Actual Demand", wait: 1000 }), // Keeping factor 50%
+        ...setSuggestParameters({ basedOn: "Forecasted", wait: 1000 }), // Keeping factor 50%
         {
             content: "Check the expected total suggest price match expectations",
             trigger: "span[name='suggest_total']",
@@ -184,7 +184,7 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_kanban", 
         checkKanbanRecordQty("purchase_suggest", "suggest_test", 4), // 24 / 3* 1 (28 days ~= 1 month) * 50% = 4
         checkKanbanRecordHighlight("suggest_test", 1),
 
-        ...setSuggestParameters({ basedOn: "Actual Demand", wait: 1000 }),
+        ...setSuggestParameters({ basedOn: "Forecasted", wait: 1000 }),
         checkKanbanRecordQty("forecasted", "suggest_test", 100), // Move out of 100 in 20days
         checkKanbanRecordQty("purchase_suggest", "suggest_test", 50), // 100 * 50%
         checkKanbanRecordHighlight("suggest_test", 1),
