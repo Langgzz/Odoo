@@ -121,7 +121,7 @@ export function checkKanbanRecordHighlight(product, expected_order) {
             const product_card = [...document.querySelectorAll(".o_kanban_record")].find((el) =>
                 el.textContent.includes(product)
             );
-            if (!product_card.className.includes("o_suggest_purchase")) {
+            if (!product_card.className.includes("o_suggest_highlight")) {
                 throw new Error(`${product} kanban card not highlighted.`);
             }
             if (product_card !== cards[expected_order - 1]) {

@@ -154,9 +154,7 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_search", 
 
 /**
  * Checks that the Suggest UI and the Kanban record interactions
- * (monthly demand, suggest_qtys, ADD suggested qtys)
- * TODO: filtering attributes and categories (including Group by)
- * TODO: Check monthly demand and Suggested qty when changing warehouse
+ * (monthly demand, suggest_qtys, ADD suggested qtys) work as intended
  */
 registry.category("web_tour.tours").add("test_purchase_catalog_suggest_kanban", {
     steps: () => [
@@ -168,6 +166,28 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_kanban", 
             run: "click",
         },
         ...selectPOVendor("Julia Agrolait"),
+        ...goToCatalogFromPO(),
+        {
+            content: "Check Monthly demand is not rendered",
+            trigger: ".o_kanban_view.o_purchase_product_kanban_catalog_view",
+            run() {
+                const el = document.querySelector('[name="o_kanban_monthly_demand"]');
+                if (el) {
+                    throw new Error("Monthly Demand should not be present.");
+                }
+            },
+        },
+        {
+            content: "Check Suggested qty is not rendered",
+            trigger: ".o_kanban_view.o_purchase_product_kanban_catalog_view",
+            run() {
+                const el = document.querySelector('[name="o_kanban_purchase_suggest"]');
+                if (el) {
+                    throw new Error("Suggested qty should not be present.");
+                }
+            },
+        },
+        ...goToPOFromCatalog(),
         ...selectPOWarehouse("Base Warehouse: Receipts"),
         ...goToCatalogFromPO(),
 
@@ -198,7 +218,7 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_kanban", 
                 const product_card = [...document.querySelectorAll(".o_kanban_record")].find((el) =>
                     el.textContent.includes("suggest_test")
                 );
-                if (product_card.className.includes("o_suggest_purchase")) {
+                if (product_card.className.includes("o_suggest_highlight")) {
                     throw new Error("suggest_test card still highlighted with suggest OFF");
                 }
                 if (product_card === cards[0]) {

@@ -30,32 +30,29 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
             suggestToggle: this._loadSuggestToggleState(), // defaults to isOn = true
         });
 
-        // On SearchModel filter change (including sidebar category selection)
-        // recompute suggest and reload grid
-        useBus(this.env.searchModel, "update", () => {
-            if (this.state.suggestToggle.isOn) {
-                debouncedSync();
-            }
-        });
-
         onWillStart(async () => {
             this._baseContext = { ...this.model.config.context }; // For resetting when suggest is off
         });
 
         /* Pass context to backend and reload front-end with computed values
          * using a 300ms delay to avoid rendering entire kanban on each digit change */
-        const debouncedSync = useDebounced(async () => {
-            this.state.estimatedPrice = await rpc("/purchase_stock/update_purchase_suggest", {
-                po_id: this.orderId,
-                domain: this.model.config.domain,
-                suggest_ctx: this._getCatalogContext(),
-            });
-            await this._reload_grid();
+        this._debouncedKanbanRecompute = useDebounced(async () => {
+            this.model.config.context = this._getCatalogContext(this.state.suggestToggle.isOn);
+            await this.model.root.load({}); // Reload the Kanban with ctx
+
+            if (this.state.suggestToggle.isOn) {
+                this.state.estimatedPrice = await rpc("/purchase_stock/update_purchase_suggest", {
+                    po_id: this.orderId,
+                    domain: this.model.config.domain,
+                    suggest_ctx: this._getCatalogContext(),
+                });
+                await this._reorderKanbanGrid();
+            }
         }, 300); // Enough to type eg. 110 in percent input without rendering 3 times
 
         useEffect(
             () => {
-                debouncedSync();
+                this._debouncedKanbanRecompute();
             },
             () => [
                 this.state.basedOn,
@@ -65,12 +62,17 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
             ]
         );
 
+        // Recompute Kanban on filter changes (incl. sidebar category filters)
+        useBus(this.env.searchModel, "update", () => {
+            this._debouncedKanbanRecompute();
+        });
+
         const onAddAll = async () => {
             await this.model.orm.call("purchase.order", "action_purchase_order_suggest", [
                 this.model.config.domain,
                 this._getCatalogContext(),
             ]);
-            this._reload_grid();
+            this._filterInTheOrder(); // Apply filter to show what was added
         };
 
         useSubEnv({
@@ -79,29 +81,51 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
         });
     }
 
-    /* Reload the Kanban view to display values based on suggest component state
-     and order the records with suggested quantities first if suggest is On */
-    async _reload_grid() {
-        this.model.config.context = this._getCatalogContext(this.state.suggestToggle.isOn);
-        await this.model.root.load({}); // No other way for JS to know that product.product suggest values changed
-        if (this.state.suggestToggle.isOn && this.env.model.config.groupBy.length == 0) {
-            const cards = [...this.model.root.records];
-            cards.sort((a, b) => (b.data.suggested_qty || 0) - (a.data.suggested_qty || 0));
-            this.model.root.records = cards;
-        } else if (this.state.suggestToggle.isOn) {
+    /* Moves records with suggested_qty > 0 to the front, keeping original order.
+     * Doesn't work with paging (because suggested_qty is computed on backed) */
+    async _reorderKanbanGrid() {
+        const sortBySuggested = (list) => {
+            const suggest_products = list.filter((record) => record.data.suggested_qty > 0);
+            const not_suggested_products = list.filter((record) => record.data.suggested_qty == 0);
+            return [...suggest_products, ...not_suggested_products];
+        };
+
+        const isGroupFilterOff = this.model.config.groupBy.length === 0;
+        if (isGroupFilterOff) {
+            this.model.root.records = sortBySuggested(this.model.root.records);
+        } else {
             for (const group of this.model.root.groups || []) {
-                const cards = [...group.list.records];
-                cards.sort((a, b) => (b.data.suggested_qty || 0) - (a.data.suggested_qty || 0));
-                group.list.records = cards;
+                group.list.records = sortBySuggested(group.list.records);
             }
         }
     }
 
+    /* On page switch */
+    async onUpdatedPager() {
+        this._debouncedKanbanRecompute();
+    }
+
+    // Add "In the Order" filter in the search bar if it wasn't already there.
+    _filterInTheOrder() {
+        const searchModel = this.env.searchModel;
+        const inTheOrderFilter = Object.values(searchModel.searchItems).find(
+            (searchItem) => searchItem.name === "products_in_purchase_order"
+        );
+        if (
+            inTheOrderFilter &&
+            searchModel.query.findIndex((el) => el.searchItemId === inTheOrderFilter.id) === -1
+        ) {
+            searchModel.toggleSearchItem(inTheOrderFilter.id);
+        } else {
+            this.model.load();
+        }
+    }
+
     /**
-     * Packs the suggest parameters and calculated values in a context object
-     * that is used to calculate product.suggested_qty, purchase_order.suggest_estimated_price ...
+     * Packs the suggest parameters and date ranges in a object to pass to backend
+     * (product & purchase_order models). Returns base context if suggest is OFF.
      * @param {boolean} suggestIsOn is the suggest feature active
-     * @returns {Object} context to compute Catalog Kanban (removes suggest params if suggestIsOff)
+     * @returns {Object} default context or default + suggest context
      */
     _getCatalogContext(suggestIsOn = true) {
         const ctx = { ...this._baseContext };
