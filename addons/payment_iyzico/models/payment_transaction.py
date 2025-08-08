@@ -1,11 +1,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import json
-import pprint
 
 from werkzeug import urls
 
 from odoo import api, models
+from odoo.exceptions import ValidationError
 
 from odoo.addons.payment import utils as payment_utils
 from odoo.addons.payment.logging import get_payment_logger
@@ -22,9 +22,9 @@ class PaymentTransaction(models.Model):
     # === BUSINESS METHODS - PRE-PROCESSING === #
 
     def _get_specific_rendering_values(self, processing_values):
-        """ Override of `payment` to return Iyzico specific processing values.
+        """Override of `payment` to return Iyzico specific processing values.
 
-         Note: self.ensure_one() from `_get_processing_values`
+         Note: self.ensure_one() from `_get_specific_rendering_values`
 
         :param dict processing_values: The generic and specific processing values of the
                                        transaction.
@@ -34,7 +34,7 @@ class PaymentTransaction(models.Model):
         if self.provider_code != 'iyzico':
             return super()._get_specific_rendering_values(processing_values)
 
-        api_url = self._iyzico_checkoutform_initialize()
+        api_url = self._iyzico_payment_page_url()
 
         # Extract the payment link URL and params and embed them in the redirect form.
         parsed_url = urls.url_parse(api_url)
@@ -45,26 +45,22 @@ class PaymentTransaction(models.Model):
             'url_params': url_params,  # Encore the params as inputs to preserve them.
         }
 
-    def _iyzico_checkoutform_initialize(self):
-        """ Intialize checkout form request and return Iyzico payment page url.
+    def _iyzico_payment_page_url(self):
+        """Intialize checkout form request and return Iyzico payment page url.
 
         :return: Payment page url.
         :rtype: str
         """
         payload = self._iyzico_prepare_checkoutform_initialize_payload()
-        _logger.info(
-            "Sending 'CF Initialize' request for transaction with reference %s:\n%s",
-            self.reference, pprint.pformat(payload)
-        )
-        transaction_data = self._send_api_request(
-            'POST',
-            'payment/iyzipos/checkoutform/initialize/auth/ecom',
-            data=json.dumps(payload),
-        )
-        _logger.info(
-            "Response of 'CF Initialize' request for transaction with reference %s:\n%s",
-            self.reference, pprint.pformat(transaction_data)
-        )
+        try:
+            transaction_data = self._send_api_request(
+                'POST',
+                'payment/iyzipos/checkoutform/initialize/auth/ecom',
+                data=json.dumps(payload),
+            )
+        except ValidationError as error:
+            self._set_error(str(error))
+            return {}
 
         # Temporary store transaction token to fetch transaction in the callback and overwrite with
         # actual provider reference while processing payment
@@ -73,7 +69,7 @@ class PaymentTransaction(models.Model):
         return transaction_data.get('paymentPageUrl')
 
     def _iyzico_prepare_checkoutform_initialize_payload(self):
-        """ Create payload for the checkoutform initialize request based on the transaction values.
+        """Create payload for the checkoutform initialize request based on the transaction values.
 
         :return: The request payload.
         :rtype: dict
@@ -118,7 +114,7 @@ class PaymentTransaction(models.Model):
     # === BUSINESS METHODS - PROCESSING === #
 
     def _extract_amount_data(self, payment_data):
-        """ Override of `payment` to extract the amount and currency from the payment data. """
+        """Override of `payment` to extract the amount and currency from the payment data. """
         if self.provider_code != 'iyzico':
             return super()._extract_amount_data(payment_data)
 
@@ -129,7 +125,7 @@ class PaymentTransaction(models.Model):
 
     @api.model
     def _search_by_reference(self, provider_code, payment_data):
-        """ Override of `payment` to find the transaction based on Iyzico data.
+        """Override of `payment` to find the transaction based on Iyzico data.
 
         :param str provider_code: The code of the provider that handled the transaction.
         :param dict payment_data: The payment data sent by the provider.
@@ -153,7 +149,7 @@ class PaymentTransaction(models.Model):
         limit=1)
 
     def _apply_updates(self, payment_data):
-        """ Override of payment to update the transaction based on the payment data. """
+        """Override of payment to update the transaction based on the payment data. """
         if self.provider_code != 'iyzico':
             return super()._apply_updates(payment_data)
 
@@ -175,4 +171,4 @@ class PaymentTransaction(models.Model):
                 "Received data with invalid payment status (%s) for transaction with reference %s",
                 status, self.reference
             )
-            self._set_error("Iyzico: " + self.env._("Unknown status code: %s", status))
+            self._set_error(self.env._("Unknown status code: %s", status))

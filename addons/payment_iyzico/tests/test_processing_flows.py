@@ -15,7 +15,7 @@ class TestProcessingFlows(IyzicoCommon, PaymentHttpCommon):
 
     @mute_logger('odoo.addons.payment_iyzico.controllers.main')
     def test_redirect_notification_triggers_processing(self):
-        """ Test that receiving a valid redirect notification triggers the processing of the
+        """Test that receiving a valid redirect notification triggers the processing of the
         payment data. """
         self._create_transaction('redirect', provider_reference='dummy_token')
         url = self._build_url(IyzicoController._return_url)

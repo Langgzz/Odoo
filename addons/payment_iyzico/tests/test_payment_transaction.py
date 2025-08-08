@@ -14,7 +14,7 @@ from odoo.addons.payment_iyzico.tests.common import IyzicoCommon
 class TestPaymentTransaction(IyzicoCommon, PaymentHttpCommon):
 
     def test_no_item_missing_from_checkoutform_initialize_payload(self):
-        """ Test that the request values are conform to the transaction fields. """
+        """Test that the request values are conform to the transaction fields. """
         tx = self._create_transaction(flow='redirect')
         request_payload = tx._iyzico_prepare_checkoutform_initialize_payload()
         first_name, last_name = payment_utils.split_partner_name(tx.partner_name)
@@ -55,7 +55,7 @@ class TestPaymentTransaction(IyzicoCommon, PaymentHttpCommon):
 
     @mute_logger('odoo.addons.payment.models.payment_transaction')
     def test_no_input_missing_from_redirect_form(self):
-        """ Test that the `api_url` key is not omitted from the rendering values. """
+        """Test that the `api_url` key is not omitted from the rendering values. """
         tx = self._create_transaction(flow='redirect')
         with patch(
             'odoo.addons.payment_iyzico.models.payment_transaction.PaymentTransaction'
@@ -68,7 +68,7 @@ class TestPaymentTransaction(IyzicoCommon, PaymentHttpCommon):
         self.assertDictEqual(form_info['inputs'], {})
 
     def test_search_by_reference_returns_tx(self):
-        """ Test that the transaction is found based on the payment data. """
+        """Test that the transaction is found based on the payment data. """
         tx = self._create_transaction(flow='redirect', provider_reference='dummy_token')
         tx_found = self.env['payment.transaction']._search_by_reference(
             'iyzico', self.payment_data
@@ -76,7 +76,7 @@ class TestPaymentTransaction(IyzicoCommon, PaymentHttpCommon):
         self.assertEqual(tx, tx_found)
 
     def test_apply_updates_confirms_transaction(self):
-        """ Test that the transaction state is set to 'done' when the payment data indicate a
+        """Test that the transaction state is set to 'done' when the payment data indicate a
         successful payment. """
         tx = self._create_transaction(flow='redirect')
         tx._apply_updates(self.payment_data)

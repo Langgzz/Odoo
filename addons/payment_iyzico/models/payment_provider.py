@@ -31,7 +31,7 @@ class PaymentProvider(models.Model):
     # === COMPUTE METHODS === #
 
     def _get_supported_currencies(self):
-        """ Override of `payment` to return the supported currencies. """
+        """Override of `payment` to return the supported currencies. """
         supported_currencies = super()._get_supported_currencies()
         if self.code == 'iyzico':
             supported_currencies = supported_currencies.filtered(
@@ -42,16 +42,15 @@ class PaymentProvider(models.Model):
     # === CRUD METHODS === #
 
     def _get_default_payment_method_codes(self):
-        """ Override of `payment` to return the default payment method codes. """
-        default_codes = super()._get_default_payment_method_codes()
+        """Override of `payment` to return the default payment method codes. """
         if self.code != 'iyzico':
-            return default_codes
+            return super()._get_default_payment_method_codes()
         return const.DEFAULT_PAYMENT_METHOD_CODES
 
     # === BUSINESS METHODS === #
 
     def _iyzico_calculate_signature(self, data):
-        """ Compute the signature for the provided data according to the Iyzico documentation.
+        """Compute the signature for the provided data according to the Iyzico documentation.
 
         Note: self.ensure_one()
 
@@ -83,23 +82,13 @@ class PaymentProvider(models.Model):
     def _build_request_url(self, endpoint, **kwargs):
         if self.code != 'iyzico':
             return super()._build_request_url(endpoint, **kwargs)
-        api_url = self._iyzico_get_api_url()
-        return f'{api_url}/{endpoint}'
-
-    def _iyzico_get_api_url(self):
-        """ Return the API URL according to the provider state (test or enabled).
-
-        Note: self.ensure_one()
-
-        :return: The API URL of Iyzico.
-        :rtype: str
-        """
-        self.ensure_one()
 
         if self.state == 'enabled':
-            return 'https://api.iyzipay.com'
+            api_url = 'https://api.iyzipay.com'
         else:
-            return 'https://sandbox-api.iyzipay.com'
+            api_url = 'https://sandbox-api.iyzipay.com'
+
+        return f'{api_url}/{endpoint}'
 
     def _build_request_headers(self, method, endpoint, payload=None, **kwargs):
         if self.code != 'iyzico':
@@ -117,15 +106,15 @@ class PaymentProvider(models.Model):
         hash_base64 = base64.b64encode('&'.join(authorization_params).encode()).decode()
 
         return {
-            'Accept': 'application/json',
             'Authorization': f'IYZWSv2 {hash_base64}',
             'Content-type': 'application/json',
             'x-iyzi-client-version': 'iyzipay-python-1.0.45',
             'x-iyzi-rnd': random_string,
         }
 
-    def _iyzico_generate_random_string(self, size=8):
-        """ Generate random string of ASCII letters and digits of given size.
+    @staticmethod
+    def _iyzico_generate_random_string(size=8):
+        """Generate random string of ASCII letters and digits of given size.
 
         :param int size: Required length of random string (default 8).
         :return: Random string of given size.
@@ -138,17 +127,16 @@ class PaymentProvider(models.Model):
         )
 
     def _iyzico_generate_signature(self, data_to_encrypt):
-        """ Generate siqngature to call Iyzico API or Verify received response.
+        """Generate siqngature to call Iyzico API or Verify received response.
 
         :param str data_to_encrypt: Data to generate signature from.
         :return: Hexadecimal string to used as signature.
         :rtype: str
         """
-        secret_key = bytes(self.iyzico_key_secret.encode('utf-8'))
-        hmac_obj = hmac.new(secret_key, digestmod=hashlib.sha256)
-        hmac_obj.update(data_to_encrypt.encode('utf-8'))
-
-        return hmac_obj.hexdigest()
+        secret = self.iyzico_key_secret
+        return hmac.new(
+            secret.encode(), msg=data_to_encrypt.encode(), digestmod=hashlib.sha256
+        ).hexdigest()
 
     def _parse_response_error(self, response):
         if self.code != 'iyzico':

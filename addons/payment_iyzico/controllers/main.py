@@ -21,7 +21,7 @@ class IyzicoController(http.Controller):
 
     @http.route(_return_url, type='http', auth='public', methods=['POST'], csrf=False)
     def iyzico_return_from_checkout(self, **data):
-        """ Process the payment data sent by Iyzico after redirection from checkout.
+        """Process the payment data sent by Iyzico after redirection from checkout.
 
         :param dict data: The payment data.
         """
@@ -32,7 +32,7 @@ class IyzicoController(http.Controller):
 
     @staticmethod
     def _verify_and_process(data):
-        """ Verify and process the payment data sent by Iyzico.
+        """Verify and process the payment data sent by Iyzico.
 
         :param dict data: The payment data.
         :return: None
@@ -51,20 +51,16 @@ class IyzicoController(http.Controller):
                     'token': data.get('token'),
                 }),
             )
-            _logger.info(
-                "Response of Iyzico Checkout form Retrive request:\n%s",
-                pprint.pformat(cf_response)
-            )
 
             # Check the integrity of the payment
             IyzicoController._verify_signature(cf_response, tx_sudo)
             tx_sudo._process('iyzico', cf_response)
         except ValidationError:
-            _logger.exception("Unable to process the payment data; skipping to acknowledge.")
+            _logger.exception("Unable to process the payment data.")
 
     @staticmethod
     def _verify_signature(payment_data, tx_sudo):
-        """ Check that the received signature matches the expected one.
+        """Check that the received signature matches the expected one.
 
         :param dict payment_data: The payment data.
         :param recordset tx_sudo: The sudoed transaction referenced by the payment data, as a

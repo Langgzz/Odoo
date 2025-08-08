@@ -9,7 +9,7 @@ from odoo.addons.payment_iyzico.tests.common import IyzicoCommon
 class TestPaymentProvider(IyzicoCommon):
 
     def test_incompatible_with_unsupported_currencies(self):
-        """ Test that Iyzico providers are filtered out from compatible providers when the
+        """Test that Iyzico providers are filtered out from compatible providers when the
         currency is not supported. """
         compatible_providers = self.env['payment.provider']._get_compatible_providers(
             self.company_id, self.partner.id, self.amount, currency_id=self.env.ref('base.INR').id
