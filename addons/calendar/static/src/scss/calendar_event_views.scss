@@ -10,3 +10,20 @@
         }
     }
 }
+
+.modal-dialog:has(.calendar_event_form_quick_create) {
+    --modal-width: 450px;
+}
+
+.calendar_event_form_quick_create {
+    .o_form_nosheet {
+        padding: 5px;
+        > div {
+            margin-top: 0.5rem;
+        }
+    }
+    i.fa {
+        text-align: center;
+        min-width: 2rem;
+    }
+}
