@@ -1,0 +1,15 @@
+<templates>
+    <t t-name="calendar.CalendarLocationCopyClipboardCharField" t-inherit="web.CopyClipboardField" t-inherit-mode="primary">
+        <xpath expr="//CopyButton" position="before">
+        <button
+            class="btn btn-sm"
+            t-if="!props.readonly"
+            t-ref="button"
+            t-att-disabled="props.disabled"
+            t-on-click.stop="onClickClearLocation"
+        >
+            <span class="mx-1 fa fa-remove"/>
+        </button>
+        </xpath>
+    </t>
+</templates>
