@@ -1,13 +1,13 @@
 import { registry } from "@web/core/registry";
 import {
-    selectPOVendor,
-    selectPOWarehouse,
     goToCatalogFromPO,
     goToPOFromCatalog,
     toggleSuggest,
     setSuggestParameters,
-} from "./tour_helpers";
-
+    checkKanbanRecordQty,
+    checkKanbanRecordHighlight,
+} from "./tour_helper";
+import { selectPOVendor, selectPOWarehouse } from "@purchase/../tests/tours/tour_helper";
 import { freezeDateTime } from "@stock/../tests/tours/tour_helper";
 
 /**
@@ -147,57 +147,10 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_search", 
             content: "Go back to the dashboard",
             trigger: ".o_menu_brand",
             run: "click",
+            pause: true,
         },
     ],
 });
-
-/**
- * Checks a numeric value on the KanbanRecord matches expected
- * @param {string} field Kanban record field (monthly_demand, forecasted or purchase_suggest)
- * @param {string} product product display name
- * @param {number} expected_qty
- */
-function checkKanbanRecordQty(field, product, expected_qty) {
-    return {
-        trigger: ".o_kanban_view.o_purchase_product_kanban_catalog_view .o_kanban_record",
-        run() {
-            const rec = [...document.querySelectorAll(".o_kanban_record")].find((el) =>
-                el.textContent.includes(product)
-            );
-            if (!rec) {
-                throw new Error(`Kanban record for product: ${product} not found.`);
-            }
-            const demandEl = rec.querySelector(`[name="o_kanban_${field}_qty"]`);
-            if (Number(demandEl.textContent.match(/\d+/)[0]) !== expected_qty) {
-                throw new Error(`Expected ${field} ${expected_qty}; got ${demandEl.textContent}.`);
-            }
-        },
-    };
-}
-
-/**
- * Checks a product Kanban is highlighted and in a specified place
- * @param {string} product product display name
- * @param {number} expected_order (business logic suggested products first - 1 for [0])
- * @param {boolean} expected_order (business logic suggested products first - 1 for [0])
- */
-function checkKanbanRecordHighlight(product, expected_order) {
-    return {
-        trigger: ".o_kanban_view.o_purchase_product_kanban_catalog_view .o_kanban_record",
-        run() {
-            const cards = [...document.querySelectorAll(".o_kanban_record")];
-            const product_card = [...document.querySelectorAll(".o_kanban_record")].find((el) =>
-                el.textContent.includes(product)
-            );
-            if (!product_card.className.includes("o_suggest_purchase")) {
-                throw new Error(`${product} kanban card not highlighted.`);
-            }
-            if (product_card !== cards[expected_order - 1]) {
-                throw new Error(`${product} was not the card number ${expected_order}.`);
-            }
-        },
-    };
-}
 
 /**
  * Checks that the Suggest UI and the Kanban record interactions
