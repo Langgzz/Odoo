@@ -2,11 +2,14 @@
 
 from unittest.mock import patch
 
+from werkzeug.urls import url_encode
+
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 
 from odoo.addons.payment import utils as payment_utils
 from odoo.addons.payment.tests.http_common import PaymentHttpCommon
+from odoo.addons.payment_iyzico.controllers.main import IyzicoController
 from odoo.addons.payment_iyzico.tests.common import IyzicoCommon
 
 
@@ -18,14 +21,15 @@ class TestPaymentTransaction(IyzicoCommon, PaymentHttpCommon):
         tx = self._create_transaction(flow='redirect')
         request_payload = tx._iyzico_prepare_checkoutform_initialize_payload()
         first_name, last_name = payment_utils.split_partner_name(tx.partner_name)
-        return_url = self._build_url('/payment/iyzico/return')
+        return_url = self._build_url(
+            f"{IyzicoController._return_url}?{url_encode({'tx_ref': tx.reference})}"
+        )
         self.assertDictEqual(request_payload, {
-            'basketId': tx.reference,
             'basketItems': [{
-                'id': 'Dummy ItemID',
+                'id': f'{tx.partner_id.id}_{tx.id}',
                 'price': tx.amount,
-                'name': 'Dummy Product',
-                'category1': 'Dummy Category',
+                'name': f'{tx.partner_name} Payment',
+                'category1': 'Service',
                 'itemType': "VIRTUAL",
             }],
             'billingAddress': {
@@ -69,9 +73,9 @@ class TestPaymentTransaction(IyzicoCommon, PaymentHttpCommon):
 
     def test_search_by_reference_returns_tx(self):
         """Test that the transaction is found based on the payment data. """
-        tx = self._create_transaction(flow='redirect', provider_reference='dummy_token')
+        tx = self._create_transaction(flow='redirect')
         tx_found = self.env['payment.transaction']._search_by_reference(
-            'iyzico', self.payment_data
+            'iyzico', {'reference': tx.reference}
         )
         self.assertEqual(tx, tx_found)
 

@@ -3,8 +3,11 @@
 import base64
 import hashlib
 import hmac
+import json
 import random
 import string
+
+from werkzeug import urls
 
 from odoo import fields, models
 
@@ -43,6 +46,7 @@ class PaymentProvider(models.Model):
 
     def _get_default_payment_method_codes(self):
         """Override of `payment` to return the default payment method codes. """
+        self.ensure_one()
         if self.code != 'iyzico':
             return super()._get_default_payment_method_codes()
         return const.DEFAULT_PAYMENT_METHOD_CODES
@@ -52,6 +56,8 @@ class PaymentProvider(models.Model):
     def _iyzico_calculate_signature(self, data):
         """Compute the signature for the provided data according to the Iyzico documentation.
 
+        See https://docs.iyzico.com/en/getting-started/preliminaries/authentication/hmacsha256-auth
+
         Note: self.ensure_one()
 
         :param dict data: The data to sign.
@@ -60,7 +66,7 @@ class PaymentProvider(models.Model):
         """
         self.ensure_one()
 
-        def strip_tailing_zero(amount):
+        def strip_trailing_zero(amount):
             return amount.endswith('.0') and amount.replace('.0', '') or amount
 
         # Create the key for HMAC
@@ -70,8 +76,8 @@ class PaymentProvider(models.Model):
             data.get('currency', ''),
             data.get('basketId', ''),
             data.get('conversationId', ''),
-            strip_tailing_zero(str(data.get('paidPrice', 0))),
-            strip_tailing_zero(str(data.get('price', 0))),
+            strip_trailing_zero(str(data.get('paidPrice', 0))),
+            strip_trailing_zero(str(data.get('price', 0))),
             data.get('token', ''),
         ])
 
@@ -88,14 +94,15 @@ class PaymentProvider(models.Model):
         else:
             api_url = 'https://sandbox-api.iyzipay.com'
 
-        return f'{api_url}/{endpoint}'
+        return urls.url_join(api_url, endpoint)
 
-    def _build_request_headers(self, method, endpoint, payload=None, **kwargs):
+    def _build_request_headers(self, method, endpoint, payload, **kwargs):
         if self.code != 'iyzico':
-            return super()._build_request_headers(method, endpoint, payload=payload, **kwargs)
+            return super()._build_request_headers(method, endpoint, payload, **kwargs)
 
+        payload_string = json.dumps(payload)
         random_string = self._iyzico_generate_random_string()
-        data_string = f'{random_string}/{endpoint}{payload}'
+        data_string = f'{random_string}/{endpoint}{payload_string}'
         signature = self._iyzico_generate_signature(data_string)
         authorization_params = [
             'apiKey:' + self.iyzico_key_id,
@@ -107,7 +114,6 @@ class PaymentProvider(models.Model):
 
         return {
             'Authorization': f'IYZWSv2 {hash_base64}',
-            'Content-type': 'application/json',
             'x-iyzi-client-version': 'iyzipay-python-1.0.45',
             'x-iyzi-rnd': random_string,
         }
@@ -121,9 +127,7 @@ class PaymentProvider(models.Model):
         :rtype: str
         """
         return ''.join(
-            random.SystemRandom().choice(
-                string.ascii_letters + string.digits
-            ) for _ in range(size)
+            random.SystemRandom().choice(string.ascii_letters + string.digits) for _ in range(size)
         )
 
     def _iyzico_generate_signature(self, data_to_encrypt):
@@ -133,9 +137,8 @@ class PaymentProvider(models.Model):
         :return: Hexadecimal string to used as signature.
         :rtype: str
         """
-        secret = self.iyzico_key_secret
         return hmac.new(
-            secret.encode(), msg=data_to_encrypt.encode(), digestmod=hashlib.sha256
+            self.iyzico_key_secret.encode(), msg=data_to_encrypt.encode(), digestmod=hashlib.sha256
         ).hexdigest()
 
     def _parse_response_error(self, response):

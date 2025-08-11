@@ -737,7 +737,7 @@ class PaymentProvider(models.Model):
         # Build the request.
         url = self._build_request_url(endpoint, **kwargs)
         headers = self._build_request_headers(
-            method, endpoint, payload=(params or data or json), **kwargs
+            method, endpoint, (params or data or json), **kwargs
         )
         auth = self._build_request_auth(**kwargs)
 
@@ -776,7 +776,7 @@ class PaymentProvider(models.Model):
         """
         return ''
 
-    def _build_request_headers(self, method, endpoint, payload=None, **kwargs):
+    def _build_request_headers(self, method, endpoint, payload, **kwargs):
         """Build the headers of the request.
 
         This method serves as a hook to allow providers to build the request headers.

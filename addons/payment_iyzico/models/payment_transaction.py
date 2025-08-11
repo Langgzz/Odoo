@@ -1,10 +1,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-import json
-
 from werkzeug import urls
 
-from odoo import api, models
+from odoo import models
 from odoo.exceptions import ValidationError
 
 from odoo.addons.payment import utils as payment_utils
@@ -34,7 +32,8 @@ class PaymentTransaction(models.Model):
         if self.provider_code != 'iyzico':
             return super()._get_specific_rendering_values(processing_values)
 
-        api_url = self._iyzico_payment_page_url()
+        if not (api_url := self._iyzico_payment_page_url()):
+            return {}
 
         # Extract the payment link URL and params and embed them in the redirect form.
         parsed_url = urls.url_parse(api_url)
@@ -56,15 +55,11 @@ class PaymentTransaction(models.Model):
             transaction_data = self._send_api_request(
                 'POST',
                 'payment/iyzipos/checkoutform/initialize/auth/ecom',
-                data=json.dumps(payload),
+                json=payload,
             )
         except ValidationError as error:
             self._set_error(str(error))
-            return {}
-
-        # Temporary store transaction token to fetch transaction in the callback and overwrite with
-        # actual provider reference while processing payment
-        self.provider_reference = transaction_data.get('token')
+            return ''
 
         return transaction_data.get('paymentPageUrl')
 
@@ -76,14 +71,17 @@ class PaymentTransaction(models.Model):
         """
         base_url = self.provider_id.get_base_url()
         first_name, last_name = payment_utils.split_partner_name(self.partner_name)
+        return_url = urls.url_join(
+            base_url,
+            IyzicoController._return_url
+        ) + '?' + urls.url_encode({'tx_ref': self.reference})
         return {
-            'basketId': self.reference,
             # Dummy basket item as it is required in iyzico
             'basketItems': [{
-                'id': 'Dummy ItemID',
+                'id': f'{self.partner_id.id}_{self.id}',
                 'price': self.amount,
-                'name': 'Dummy Product',
-                'category1': 'Dummy Category',
+                'name': f'{self.partner_name} Payment',
+                'category1': 'Service',
                 'itemType': "VIRTUAL",
             }],
             'billingAddress': {
@@ -103,11 +101,11 @@ class PaymentTransaction(models.Model):
                 'country': self.partner_country_id.name,
                 'ip': self.id,
             },
-            'callbackUrl': urls.url_join(base_url, IyzicoController._return_url),
+            'callbackUrl': return_url,
             'conversationId': self.reference,
             'currency': self.currency_id.name,
             'locale': self.env.lang == 'tr_TR' and 'tr' or 'en',
-            "paidPrice": self.amount,
+            'paidPrice': self.amount,
             'price': self.amount,
         }
 
@@ -122,31 +120,6 @@ class PaymentTransaction(models.Model):
             'amount': payment_data.get('price'),
             'currency_code': payment_data.get('currency'),
         }
-
-    @api.model
-    def _search_by_reference(self, provider_code, payment_data):
-        """Override of `payment` to find the transaction based on Iyzico data.
-
-        :param str provider_code: The code of the provider that handled the transaction.
-        :param dict payment_data: The payment data sent by the provider.
-        :return: The transaction if found.
-        :rtype: recordset of `payment.transaction`
-        """
-        if provider_code != 'iyzico':
-            return super()._search_by_reference(provider_code, payment_data)
-
-        transaction_token = payment_data.get('token')
-        tx = self
-        if not transaction_token:
-            _logger.warning(
-                "Received payment data from provider %s with missing transaction token.",
-                provider_code,
-            )
-            return tx
-
-        return self.search(
-            domain=[('provider_reference', '=', transaction_token), ('provider_code', '=', 'iyzico')],
-        limit=1)
 
     def _apply_updates(self, payment_data):
         """Override of payment to update the transaction based on the payment data. """

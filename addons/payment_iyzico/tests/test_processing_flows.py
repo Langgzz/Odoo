@@ -2,6 +2,8 @@
 
 from unittest.mock import patch
 
+from werkzeug.urls import url_encode
+
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 
@@ -17,8 +19,10 @@ class TestProcessingFlows(IyzicoCommon, PaymentHttpCommon):
     def test_redirect_notification_triggers_processing(self):
         """Test that receiving a valid redirect notification triggers the processing of the
         payment data. """
-        self._create_transaction('redirect', provider_reference='dummy_token')
-        url = self._build_url(IyzicoController._return_url)
+        tx = self._create_transaction('redirect')
+        url = self._build_url(
+            f"{IyzicoController._return_url}?{url_encode({'tx_ref': tx.reference})}"
+        )
         with patch(
             'odoo.addons.payment.models.payment_provider.PaymentProvider._send_api_request',
             return_value=self.payment_data

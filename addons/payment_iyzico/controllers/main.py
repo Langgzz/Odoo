@@ -1,7 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import hmac
-import json
 import pprint
 
 from werkzeug.exceptions import Forbidden
@@ -20,36 +19,43 @@ class IyzicoController(http.Controller):
     _return_url = '/payment/iyzico/return'
 
     @http.route(_return_url, type='http', auth='public', methods=['POST'], csrf=False)
-    def iyzico_return_from_checkout(self, **data):
+    def iyzico_return_from_checkout(self, tx_ref='', **data):
         """Process the payment data sent by Iyzico after redirection from checkout.
 
+        :param str tx_ref: The reference of the related transaction.
         :param dict data: The payment data.
         """
         _logger.info("Handling redirection from Iyzico with data:\n%s", pprint.pformat(data))
-        self._verify_and_process(data)
+        if not data.get('token'):
+            return
+
+        tx_sudo = request.env['payment.transaction'].sudo()._search_by_reference('iyzico', {
+            'reference': tx_ref,
+        })
+        if not tx_sudo:
+            return
+
+        self._verify_and_process(tx_sudo, data['token'])
 
         return request.redirect('/payment/status')
 
     @staticmethod
-    def _verify_and_process(data):
+    def _verify_and_process(tx_sudo, token):
         """Verify and process the payment data sent by Iyzico.
 
-        :param dict data: The payment data.
+        :param recordset tx_sudo: A record of an `payment.transation`.
+        :param str token: An iyzico transaction token to fetch transation details.
         :return: None
         """
-        tx_sudo = request.env['payment.transaction'].sudo()._search_by_reference('iyzico', data)
-        if not tx_sudo:
-            return
-
         try:
             cf_response = tx_sudo._send_api_request(
                 'POST',
                 'payment/iyzipos/checkoutform/auth/ecom/detail',
-                data=json.dumps({
+                json={
                     'conversationId': tx_sudo.reference,
                     'locale': request.env.lang == 'tr_TR' and 'tr' or 'en',
-                    'token': data.get('token'),
-                }),
+                    'token': token,
+                },
             )
 
             # Check the integrity of the payment
