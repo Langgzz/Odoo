@@ -13,7 +13,7 @@ export class TimePeriodSelectionField extends SelectionField {
     onChange(ev) {
         super.onChange(ev);
         if (this.props.onChange) {
-            this.props.onChange(ev);
+            this.props.onChange(ev); // To set state in parent to trigger useEffect
         }
     }
 

@@ -729,8 +729,9 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
 
     def test_purchase_order_suggest_frontend(self):
         """ Tests the purchase catalog suggest component, in particular:
-        - Suggest: Hidding, Estimated price, Add all action, Changing warehouse
-        TODO Kanban View: Adding from record, Monthly demand & forecast on record, order of cards
+        - Suggest component: Hidding, Estimated price, Add all, Changing warehouse, Saving defaults
+        - Suggest record interactions: Monthly demand & forecast, Add button
+        - Suggest kanban interactions: Add All Filter, and kanban ordering
         """
         # Create product, and supplier info
         suggest_test = self.env['product.product'].create([{
@@ -759,4 +760,5 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
             [(suggest_test, 100)], date=fields.Datetime.now() + relativedelta(days=20), to_validate=False
         )
         self.start_tour('/odoo/purchase', "test_purchase_catalog_suggest_search", login='admin')
-        self.start_tour('/odoo/purchase', "test_purchase_catalog_suggest_kanban", login='admin')
+        self.start_tour('/odoo/purchase', "test_purchase_catalog_suggest_record", login='admin')
+        self.start_tour('/odoo/purchase', "test_purchase_catalog_suggest_filter_and_actions", login='admin')

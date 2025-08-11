@@ -51,7 +51,6 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_search", 
         toggleSuggest(),
         { trigger: 'div[name="search-suggest-toggle"] input:checked' },
         ...setSuggestParameters({ basedOn: "Last 3 months", nbDays: 90, factor: 100, wait: 1000 }),
-        // TODO test multiwarehouse in seperate JS test
         {
             trigger: "span[name='suggest_total']",
             run() {
@@ -156,7 +155,7 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_search", 
  * Checks that the Suggest UI and the Kanban record interactions
  * (monthly demand, suggest_qtys, ADD suggested qtys) work as intended
  */
-registry.category("web_tour.tours").add("test_purchase_catalog_suggest_kanban", {
+registry.category("web_tour.tours").add("test_purchase_catalog_suggest_record", {
     steps: () => [
         ...freezeDateTime("2021-01-14 09:12:15"),
         { trigger: ".o_purchase_order" },
@@ -235,6 +234,76 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_kanban", 
 });
 
 /**
- * TODO Create a TEST for actions Add all and adding individual products
- * With Mulitple warehouses, clicking twice on Add All ...
+ * Tests record button add and remove, and add all filter
+ * TO IMPROVE: Test category filters and pricelist selection
  */
+registry.category("web_tour.tours").add("test_purchase_catalog_suggest_filter_and_actions", {
+    steps: () => [
+        ...freezeDateTime("2021-01-14 09:12:15"),
+        { trigger: ".o_purchase_order" },
+        {
+            content: "Create a New PO",
+            trigger: ".o_list_button_add",
+            run: "click",
+        },
+        ...selectPOVendor("Julia Agrolait"),
+        ...selectPOWarehouse("Base Warehouse: Receipts"),
+        ...goToCatalogFromPO(),
+        ...setSuggestParameters({ basedOn: "Last 7 days", nbDays: 28, factor: 50, wait: 1000 }),
+        {
+            content: "Add all suggestion to the PO",
+            trigger: 'button[name="suggest_add_all"]',
+            run: "click",
+        },
+        {
+            content: "Wait for filter to be applied",
+            trigger: '.o_facet_value:contains("In the Order")',
+        },
+        {
+            content: "Remove product from purchase Order",
+            trigger: 'button:contains("Remove"):not([disabled])',
+            run: "click",
+        },
+        checkKanbanRecordQty("monthly_demand", "suggest_test", 52), // ceil(12 * 30/ 7)
+        checkKanbanRecordQty("purchase_suggest", "suggest_test", 24), // 12 * 4 * 50%
+        checkKanbanRecordHighlight("suggest_test", 1),
+        // Test concurent RPC bug on filter update
+        {
+            content: "Remove the in the po filter (which should be last filter)",
+            trigger: '.o_facet_value:contains("In the Order")',
+            async run(actions) {
+                await actions.click(
+                    [...document.querySelectorAll(".o_searchview_facet")]
+                        .at(-1)
+                        .querySelector(".o_facet_remove")
+                );
+            },
+        },
+        checkKanbanRecordHighlight("suggest_test", 1),
+        checkKanbanRecordQty("monthly_demand", "suggest_test", 52),
+        checkKanbanRecordQty("purchase_suggest", "suggest_test", 24),
+        // Check adding from record button
+        {
+            content: "Add back suggestion with Card Button",
+            trigger: ".o_product_catalog_buttons .btn:has(.o_catalog_card_suggest_add)",
+            run: "click",
+        },
+        { trigger: ".fa-trash" }, // Wait till its added
+        ...goToPOFromCatalog(),
+        {
+            content: "Check suggest_test was added to PO",
+            trigger: "div.o_field_product_label_section_and_note_cell span",
+            run() {
+                const first_prod = this.anchor.textContent.trim();
+                if (!first_prod.includes("suggest_test")) {
+                    throw new Error("Expected product to be added to PO");
+                }
+            },
+        }, // IMPROVE: check qty
+        {
+            content: "Go back to the dashboard",
+            trigger: ".o_menu_brand",
+            run: "click",
+        },
+    ],
+});
