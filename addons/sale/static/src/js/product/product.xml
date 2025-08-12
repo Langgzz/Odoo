@@ -3,7 +3,7 @@
     <t t-name="sale.Product">
         <td class="o_sale_product_configurator_img py-3 px-0">
             <img
-                class="w-100"
+                class="w-100 rounded"
                 t-att-src="imageUrl"
                 alt="Product Image"
             />

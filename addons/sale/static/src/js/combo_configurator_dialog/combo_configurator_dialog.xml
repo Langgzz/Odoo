@@ -5,26 +5,27 @@
             title="props.display_name"
             contentClass="'sale-combo-configurator-dialog'"
         >
-            <div t-if="unconfigurableCombos.length" class="mb-4">
-                <span class="d-inline-block mb-3 h4">
-                    Included
-                </span>
-                <div class="container">
-                    <div
-                        t-foreach="unconfigurableCombos"
-                        t-as="combo"
-                        t-key="combo.id"
-                        class="row mb-3"
-                    >
-                        <t t-set="product" t-value="combo.combo_items[0].product"/>
-                        <div class="col-2 p-0">
-                            <img
-                                t-attf-src="/web/image/product.product/{{product.id}}/image_256"
-                                alt="Product Image"
-                                role="img"
-                                class="img-thumbnail rounded"
-                            />
-                        </div>
+            <div t-att-style="this.aspectRatioStyle">
+                <div t-if="unconfigurableCombos.length" class="mb-4">
+                    <span class="d-inline-block mb-3 h4">
+                        Included
+                    </span>
+                    <div class="container">
+                        <div
+                            t-foreach="unconfigurableCombos"
+                            t-as="combo"
+                            t-key="combo.id"
+                            class="row mb-3"
+                        >
+                            <t t-set="product" t-value="combo.combo_items[0].product"/>
+                            <div class="col-2 p-0">
+                                <img
+                                    t-attf-src="/web/image/product.product/{{product.id}}/image_256"
+                                    alt="Product Image"
+                                    role="img"
+                                    class="img-thumbnail rounded"
+                                />
+                            </div>
                         <div
                             name="preselected_product_name"
                             class="col d-flex justify-content-center text-break flex-column"
@@ -60,6 +61,7 @@
                         />
                     </t>
                 </div>
+            </div>
             </div>
             <t t-set-slot="footer">
                 <button
