@@ -1054,12 +1054,19 @@ export class PosStore extends WithLazyGetterTrap {
     }
 
     createPrinter(config) {
+<<<<<<< HEAD
         if (config.printer_type === "epson_epos") {
             return new EpsonPrinter({ ip: config.epson_printer_ip });
+=======
+        if (config.proxy_ip) {
+            const url = deduceUrl(config.proxy_ip || "");
+            return new HWPrinter({ url });
+>>>>>>> 4cbc43bc6190 (printing now fully works, route protection + error messages left to add)
         }
         const url = deduceUrl(config.proxy_ip || "");
         return new HWPrinter({ url });
     }
+
     async _loadFonts() {
         return new Promise(function (resolve, reject) {
             // Waiting for fonts to be loaded to prevent receipt printing
@@ -1631,7 +1638,6 @@ export class PosStore extends WithLazyGetterTrap {
         order = this.getOrder(),
         printBillActionTriggered = false,
     } = {}) {
-        debugger;
         console.log("Printing receipt", this.printer)
         const result = await this.printer.print(
             OrderReceipt,

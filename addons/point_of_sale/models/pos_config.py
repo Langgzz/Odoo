@@ -179,7 +179,7 @@ class PosConfig(models.Model):
         help="This URL needs to be pasted in the printer's configuration to enable cloud printing.",
         readonly=True,
         store=False,
-        default=lambda self: f"{self.get_base_url()}/point_of_sale/epson_cloud_print/{self.id}/notification",
+        default=lambda self: f"{self.get_base_url()}/pos_epson_printer/epson_server_direct_print/{self.id}/poll_server_print",
     )
     rounding_method = fields.Many2one('account.cash.rounding', string="Cash rounding")
     cash_rounding = fields.Boolean(string="Cash Rounding")

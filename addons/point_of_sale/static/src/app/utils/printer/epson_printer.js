@@ -1,4 +1,5 @@
 import { BasePrinter } from "@point_of_sale/app/utils/printer/base_printer";
+import { getOnNotified } from "@point_of_sale/utils";
 import { _t } from "@web/core/l10n/translation";
 import { getTemplate } from "@web/core/templates";
 import { rpc } from "@web/core/network/rpc";
@@ -25,17 +26,25 @@ function ePOSPrint(children) {
  * Sends print request to ePos printer that is directly connected to the local network.
  */
 export class EpsonPrinter extends BasePrinter {
-    setup({ ip, posConfigId, printer_type }) {
+    setup({ ip, posConfigId, posData, printerType, busService }) {
         super.setup(...arguments);
+        debugger;
+        this.busService = busService;
         this.url = window.location.protocol + "//" + ip;
         this.address = this.url + "/cgi-bin/epos/service.cgi?devid=local_printer";
         this.posConfigId = posConfigId;
-        this.printer_type = printer_type; //ePoS or Server Direct Print
+        this.posData = posData;
+        this.printerType = printerType; //ePoS or Server Direct Print
+        this.onNotified = getOnNotified(this.busService, "EPSON SERVER DIRECT PRINT");
+        this.onNotified("EPSON SERVER DIRECT PRINT", async (data) => {
+            console.log(data);
+            debugger;
+        });
     }
 
 
     epsonPrint(children) {
-        const layout_xml = this.printer_type === "epson_epos" ? "ePOSLayout" : "ServerDirectPrintLayout";
+        const layout_xml = this.printerType === "epson_epos" ? "ePOSLayout" : "ServerDirectPrintLayout";
         let layout = getTemplate(`pos_epson_printer.${layout_xml}`);
         if (!layout) {
             throw new Error(`'${layout_xml}' not loaded`);
@@ -77,7 +86,7 @@ export class EpsonPrinter extends BasePrinter {
         this.sendPrintingJob(pulse);
     }
 
-    sendPrintingJobEPos(img) {
+    async sendPrintingJobEPos(img) {
         try {
             console.debug('Sending print job to Epson ePoS printer');
             const res = await fetch(server_p, {
@@ -103,22 +112,28 @@ export class EpsonPrinter extends BasePrinter {
         }
     }
 
-    sendPrintingJobServerDirectPrint(img) {
+    epsonServerDirectPrintNotification(data) {
+        console.log(data);
+        debugger;
+    }
+
+    async sendPrintingJobServerDirectPrint(img) {
         console.debug('Sending print job to Epson Server Direct Print printer');
-        return rpc(`/pos_epson_printer/epson_server_direct_print/${this.posConfigId}/add_receipt_to_print_queue`, {
+        const res = await rpc(`/pos_epson_printer/epson_server_direct_print/${this.posConfigId}/add_receipt_to_print_queue`, {
             pos_config_id: this.posConfigId,
             receipt_to_print: img,
         })
+        return res;
     }
 
     /**
      * @override
      */
-    async sendPrintingJob(img) {
-        if (this.printer_type === "epson_epos") {
+    sendPrintingJob(img) {
+        if (this.printerType === "epson_epos") {
             return this.sendPrintingJobEPos(img);
         }
-        else if (this.printer_type === "epson_server_direct") {
+        else if (this.printerType === "epson_server_direct") {
             return this.sendPrintingJobServerDirectPrint(img);
         }
     }

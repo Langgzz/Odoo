@@ -17,9 +17,6 @@
                             <field name="iface_cashdrawer"/>
                         </div>
                     </div>
-                    <!-- Epson server direct print configuration -->
-                    <field name="use_epson_server_direct_print" invisible="epson_printer_ip"/>
-                    <field name="epson_server_direct_print_url" invisible="not use_epson_server_direct_print"/>
                 </div>
                 <div role="alert" class="alert alert-warning" invisible="not iface_print_via_proxy or not other_devices or epson_printer_ip in [False, '']">
                     The Epson receipt printer will be used instead of the receipt printer connected to the IoT Box.
