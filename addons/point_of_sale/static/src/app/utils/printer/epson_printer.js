@@ -25,10 +25,27 @@ function ePOSPrint(children) {
  * Sends print request to ePos printer that is directly connected to the local network.
  */
 export class EpsonPrinter extends BasePrinter {
-    setup({ ip }) {
+    setup({ ip, posConfigId, printer_type }) {
         super.setup(...arguments);
         this.url = window.location.protocol + "//" + ip;
         this.address = this.url + "/cgi-bin/epos/service.cgi?devid=local_printer";
+        this.posConfigId = posConfigId;
+        this.printer_type = printer_type; //ePoS or Server Direct Print
+    }
+
+
+    epsonPrint(children) {
+        const layout_xml = this.printer_type === "epson_epos" ? "ePOSLayout" : "ServerDirectPrintLayout";
+        let layout = getTemplate(`pos_epson_printer.${layout_xml}`);
+        if (!layout) {
+            throw new Error(`'${layout_xml}' not loaded`);
+        }
+        layout = layout.cloneNode(true);
+        const [eposPrintEl] = layout.getElementsByTagName("epos-print");
+        append(eposPrintEl, children);
+        // IMPORTANT: Need to remove `xmlns=""` in the image and cut elements.
+        // > Otherwise, the print request will succeed but it the printer device won't actually do the printing.
+        return layout.innerHTML.replaceAll(`xmlns=""`, "");
     }
 
     /**
@@ -38,7 +55,7 @@ export class EpsonPrinter extends BasePrinter {
     processCanvas(canvas) {
         const rasterData = this.canvasToRaster(canvas);
         const encodedData = this.encodeRaster(rasterData);
-        return ePOSPrint([
+        return this.epsonPrint([
             createElement(
                 "image",
                 {
@@ -56,22 +73,13 @@ export class EpsonPrinter extends BasePrinter {
      * @override
      */
     openCashbox() {
-        const pulse = ePOSPrint([createElement("pulse")]);
+        const pulse = epsonPrint([createElement("pulse")]);
         this.sendPrintingJob(pulse);
     }
 
-    /**
-     * @override
-     */
-    async sendPrintingJob(img) {
+    sendPrintingJobEPos(img) {
         try {
-            console.debug('Sending print job to Epson printer');
-            debugger;
-            const server_p = "https://10.100.110.25:8069/point_of_sale/server_print/1/add_receipt_to_print_queue"
-            return rpc(`/point_of_sale/server_print/1/add_receipt_to_print_queue`, {
-                pos_config_id: 1,
-                receipt_to_print: img,
-            })
+            console.debug('Sending print job to Epson ePoS printer');
             const res = await fetch(server_p, {
                 method: "POST",
                 body: img,
@@ -92,6 +100,26 @@ export class EpsonPrinter extends BasePrinter {
                 canRetry: true,
                 errorCode: ERROR_CODE_PRINTER_NOT_REACHABLE,
             };
+        }
+    }
+
+    sendPrintingJobServerDirectPrint(img) {
+        console.debug('Sending print job to Epson Server Direct Print printer');
+        return rpc(`/pos_epson_printer/epson_server_direct_print/${this.posConfigId}/add_receipt_to_print_queue`, {
+            pos_config_id: this.posConfigId,
+            receipt_to_print: img,
+        })
+    }
+
+    /**
+     * @override
+     */
+    async sendPrintingJob(img) {
+        if (this.printer_type === "epson_epos") {
+            return this.sendPrintingJobEPos(img);
+        }
+        else if (this.printer_type === "epson_server_direct") {
+            return this.sendPrintingJobServerDirectPrint(img);
         }
     }
 
