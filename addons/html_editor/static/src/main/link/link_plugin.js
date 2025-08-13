@@ -806,7 +806,10 @@ export class LinkPlugin extends Plugin {
     }
 
     isUnremovable(linkEl) {
-        return this.getResource("unremovable_node_predicates").some((p) => p(linkEl));
+        return (
+            this.getResource("unremovable_node_predicates").some((p) => p(linkEl)) ||
+            !linkEl.parentElement.isContentEditable
+        );
     }
 
     /**
@@ -817,7 +820,7 @@ export class LinkPlugin extends Plugin {
             return;
         }
         const cursors = this.dependencies.selection.preserveSelection();
-        if (link && link.isContentEditable) {
+        if (link && link.isContentEditable && link.parentElement.isContentEditable) {
             cursors.update(callbacksForCursorUpdate.unwrap(link));
             unwrapContents(link);
         }
