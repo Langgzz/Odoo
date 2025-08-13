@@ -163,13 +163,24 @@ export class LinkPlugin extends Plugin {
                 description: _t("Remove Link"),
                 icon: "fa-unlink",
                 isAvailable: (selection) => {
-                    const linkEl = findInSelection(selection, "a");
-                    return (
-                        !!linkEl &&
-                        !this.isLinkImmutable(linkEl) &&
-                        !this.isUnremovable(linkEl) &&
-                        isHtmlContentSupported(selection)
-                    );
+                    const commonElementAncestor = closestElement(selection.commonAncestorContainer);
+                    if (!commonElementAncestor) {
+                        return false;
+                    }
+                    for (const linkEl of [
+                        ...selectElements(commonElementAncestor, "a"),
+                        commonElementAncestor.closest("a"),
+                    ]) {
+                        if (
+                            linkEl &&
+                            selection.intersectsNode(linkEl) &&
+                            !this.isLinkImmutable(linkEl) &&
+                            !this.isUnremovable(linkEl) &&
+                            isHtmlContentSupported(selection)
+                        ) {
+                            return true;
+                        }
+                    }
                 },
                 run: this.removeLinkFromSelection.bind(this),
             },
@@ -834,7 +845,7 @@ export class LinkPlugin extends Plugin {
 
         // If not, unlink only the part(s) of the link(s) that are selected:
         // `<a>a[b</a>c<a>d</a>e<a>f]g</a>` => `<a>a</a>[bcdef]<a>g</a>`.
-        let { anchorNode, focusNode, anchorOffset, focusOffset } = selection;
+        let { anchorNode, focusNode } = selection;
         const direction = selection.direction;
         // Split the links around the selection.
         let [startLink, endLink] = [
@@ -855,8 +866,7 @@ export class LinkPlugin extends Plugin {
             this.dependencies.feff.removeFeffs(endLink, cursors);
             cursors.restore();
         }
-        ({ anchorNode, focusNode, anchorOffset, focusOffset } =
-            this.dependencies.selection.getEditableSelection());
+        ({ anchorNode, focusNode } = this.dependencies.selection.getEditableSelection());
         cursors = this.dependencies.selection.preserveSelection();
         // to remove link from selected images
         let targetedNodes = this.dependencies.selection.getTargetedNodes();
@@ -899,24 +909,22 @@ export class LinkPlugin extends Plugin {
                 return;
             }
         }
+        const linksBeforeSplit = new Set(targetedNodes.map((node) => closestElement(node, "a")));
         const startBlock = closestBlock(startLink);
         const endBlock = closestBlock(endLink);
         if (startLink && startLink.isConnected) {
-            anchorNode = this.dependencies.split.splitAroundUntil(anchorNode, startLink);
-            anchorOffset = direction === DIRECTIONS.RIGHT ? 0 : nodeSize(anchorNode);
-            this.dependencies.selection.setSelection(
-                { anchorNode, anchorOffset, focusNode, focusOffset },
-                { normalize: true }
-            );
+            const splitLink =
+                direction === DIRECTIONS.RIGHT
+                    ? this.dependencies.split.splitBeforeUntil(anchorNode, startLink)
+                    : this.dependencies.split.splitAfterUntil(anchorNode, startLink);
+            if (endLink === startLink) {
+                endLink = splitLink;
+            }
         }
-        // Only split the end link if it was not already done above.
         if (endLink && endLink.isConnected) {
-            focusNode = this.dependencies.split.splitAroundUntil(focusNode, endLink);
-            focusOffset = direction === DIRECTIONS.RIGHT ? nodeSize(focusNode) : 0;
-            this.dependencies.selection.setSelection(
-                { anchorNode, anchorOffset, focusNode, focusOffset },
-                { normalize: true }
-            );
+            direction === DIRECTIONS.RIGHT
+                ? this.dependencies.split.splitAfterUntil(focusNode, endLink)
+                : this.dependencies.split.splitBeforeUntil(focusNode, endLink);
         }
         targetedNodes = this.dependencies.selection.getTargetedNodes();
         const links = new Set(
@@ -926,8 +934,10 @@ export class LinkPlugin extends Plugin {
         );
         if (links.size) {
             for (const link of links) {
-                cursors.update(callbacksForCursorUpdate.unwrap(link));
-                unwrapContents(link);
+                if (!linksBeforeSplit.has(link) || !this.isUnremovable(link)) {
+                    cursors.update(callbacksForCursorUpdate.unwrap(link));
+                    unwrapContents(link);
+                }
             }
             cursors.restore();
         }
