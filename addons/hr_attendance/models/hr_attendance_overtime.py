@@ -2,6 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import models, fields
+from odoo import api # TODO remove
 
 
 class HrAttendanceOvertime(models.Model):
@@ -48,11 +49,18 @@ class HrAttendanceOvertimeLine(models.Model):
 
     time_start = fields.Datetime(string='Start', required=True)
     time_stop = fields.Datetime(string='Stop', required=True)
+
+    rule_ids = fields.Many2many("hr.attendance.overtime.rule")
+    # TODO remove (debug only)
+    rules_display = fields.Char(compute='_compute_rules_display')
+
+    @api.depends('rule_ids')
+    def _compute_rules_display(self):
+        for line in self:
+            line.rules_display = '|'.join(line.rule_ids.mapped('name'))
+
     # in payroll: rate, work_entry_type
     # in time_off: convertible_to_time_off
-
-    # Allows only 1 overtime record per employee per day unless it's an adjustment
-    #_unique_employee_per_day = models.UniqueIndex("(employee_id, date) WHERE adjustment IS NOT TRUE")
 
     # Check no overlapping overtimes for the same employee.
     # Technical explanation: Exclude constraints compares the given expression on rows 2 by 2 using the given operator; && on tsrange is the intersection.
@@ -60,7 +68,7 @@ class HrAttendanceOvertimeLine(models.Model):
     # for employee_id we compare [employee_id -> employee_id] ranges bc raw integer is not supported (?)
     _overtime_no_overlap_same_employee = models.Constraint("""
         EXCLUDE USING GIST (
-            tsrange(time_start, time_stop) WITH &&,
+            tsrange(time_start, time_stop, '()') WITH &&,
             int4range(employee_id, employee_id, '[]') WITH = 
         )
         """,

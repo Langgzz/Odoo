@@ -44,7 +44,7 @@ class HrAttendance(models.Model):
     is_manager = fields.Boolean(compute="_compute_is_manager")
     check_in = fields.Datetime(string="Check In", default=fields.Datetime.now, required=True, tracking=True, index=True)
     check_out = fields.Datetime(string="Check Out", tracking=True)
-    date = fields.Datetime(string="Date", compute='_compute_date', store=True, index=True)
+    date = fields.Date(string="Date", compute='_compute_date', store=True, index=True, precompute=True, required=True)
     worked_hours = fields.Float(string='Worked Hours', compute='_compute_worked_hours', store=True, readonly=True)
     color = fields.Integer(compute='_compute_color')
     overtime_hours = fields.Float(string="Over Time", compute='_compute_overtime_hours', store=True)
@@ -87,13 +87,6 @@ class HrAttendance(models.Model):
             tz = timezone(version._get_tz())
             attendance.date = utc.localize(attendance.check_in).astimezone(tz).date()
 
-    def _get_week_date_range(self):
-        dates = self.mapped('date')
-        date_start, date_end = min(dates), max(dates)
-        date_start = date_start - relativedelta(days=date_start.weekday())
-        date_end = date_end + relativedelta(days=6-date_end.weekday())
-        return date_start, date_end
-
     @api.depends("worked_hours", "overtime_hours")
     def _compute_expected_hours(self):
         for attendance in self:
@@ -106,46 +99,24 @@ class HrAttendance(models.Model):
             else:
                 attendance.color = 1 if attendance.check_in < (datetime.today() - timedelta(days=1)) else 10
 
-    @api.depends('worked_hours')
+    @api.depends('check_in', 'check_out', 'employee_id')
     def _compute_overtime_hours(self):
-        day_starts = {
-            att: self._get_day_start_and_day(att.employee_id, att.check_in)
-            for att in self
-            if att.employee_id and att.check_in
+        domain = self._get_overtimes_to_update_domain()
+        all_attendances = self.env['hr.attendance'].search(domain)
+        all_attendances.write({'overtime_hours': 0.0})  # reset
+        attendances_by_employee_and_date = {
+            (a.employee_id, a.date): a for a in all_attendances
         }
-        if not day_starts:
-            return
-        date_min, date_max = min(date for dummy, date in day_starts.values()), max(date for dummy, date in day_starts.values())
-        datetime_min, datetime_max = min(time for time, dummy in day_starts.values()), max(time for time, dummy in day_starts.values())
 
-        # Find at least all attendances that happen on the same day and for the same employee
-        # as an attendance in self
-        all_attendances = self.env['hr.attendance'].search(
-            [
-                ('employee_id', 'in', self.employee_id.ids),
-                ('check_in', '>=', datetime_min),
-                ('check_in', '<=', datetime_max + timedelta(days=1)),
-            ],
-            order='check_in desc',
+        overtime_durations = self.env['hr.attendance.overtime.line']._read_group(
+            domain,
+            groupby=['employee_id', 'date:day'],
+            aggregates=['duration:sum']
         )
-        attendances_by_date_and_employee = defaultdict(list)
-        for att in all_attendances:
-            dummy, date = day_starts.get(att, att._get_day_start_and_day(att.employee_id, att.check_in))
-            if date_min <= date <= date_max:
-                att.overtime_hours = 0  # reset affected attendance
-                attendances_by_date_and_employee[date, att.employee_id.id].append(att)
-
-        overtimes = self.env['hr.attendance.overtime'].search([
-            ('employee_id', 'in', self.employee_id.ids),
-            ('date', '>=', date_min),
-            ('date', '<=', date_max),
-            ('adjustment', '=', False),
-        ])
-
-        for ot in overtimes:
+        # breakpoint()
+        for employee_id, date, overtime_reserve in overtime_durations:
             # Distribute overtime to attendances
-            overtime_reserve = ot.duration
-            attendances = attendances_by_date_and_employee[ot.date, ot.employee_id.id]
+            attendances = attendances_by_employee_and_date[employee_id, date]
             for att in attendances:
                 if overtime_reserve == 0:
                     break
@@ -280,7 +251,7 @@ class HrAttendance(models.Model):
                                                        datetime=format_datetime(self.env, last_attendance_before_check_out.check_in, dt_format=False)))
 
     @api.model
-    def _get_day_start_and_day(self, employee, dt):
+    def _get_day_start_and_day(self, employee, dt): # TODO probably no longer need by the end
         #Returns a tuple containing the datetime in naive UTC of the employee's start of the day
         # and the date it was for that employee
         if not dt.tzinfo:
@@ -291,28 +262,72 @@ class HrAttendance(models.Model):
         start_day_employee_tz = date_employee_tz.replace(hour=0, minute=0, second=0)
         return (start_day_employee_tz.astimezone(pytz.utc).replace(tzinfo=None), start_day_employee_tz.date())
 
-    def _get_attendances_dates(self):
-        # Returns a dictionnary {employee_id: set((datetimes, dates))}
-        attendances_emp = defaultdict(set)
-        for attendance in self.filtered(lambda a: a.check_in):
-            check_in_day_start = attendance._get_day_start_and_day(attendance.employee_id, attendance.check_in)
-            attendances_emp[attendance.employee_id].add(check_in_day_start)
-            if attendance.check_out:
-                check_out_day_start = attendance._get_day_start_and_day(attendance.employee_id, attendance.check_out)
-                attendances_emp[attendance.employee_id].add(check_out_day_start)
-        return attendances_emp
+    def _get_versions_by_employee_and_date(self):
+        if not self:
+            return {}
+        date_to = max(self.mapped('date'))
+        employees = self.employee_id
+        all_versions = self.env['hr.version'].search([
+            ('employee_id', 'in', self.employee_id.ids),
+            ('date_version', '<=', date_to),
+            # note: no check on date_from because we don't store the version date end
+        ])
+        versions_by_employee = all_versions.grouped('employee_id')
+        version_by_employee_and_date = {employee: {} for employee in employees}
+        for employee, attendances in self.grouped('employee_id').items():
+            if not (versions := versions_by_employee[employee]):
+                continue
+            version_index = 0
+            for attendance in attendances:
+                if version_index + 1 < len(versions) and attendance.date >= versions[version_index+1].date_version:
+                    version_index += 1
+                version_by_employee_and_date[employee][attendance.date] = versions[version_index]
+        return version_by_employee_and_date
 
-    def _update_overtime(self, employee_attendance_dates=None):
-        Rule = self.env['hr.attendance.overtime.rule']
+    def _get_week_date_range(self):
+        assert self
+        dates = self.mapped('date')
+        date_start, date_end = min(dates), max(dates)
+        date_start = date_start - relativedelta(days=date_start.weekday())
+        date_end = date_end + relativedelta(days=6-date_end.weekday())
+        return date_start, date_end
+
+    def _get_overtimes_to_update_domain(self):
+        if not self:
+            return Domain.FALSE
         date_start, date_end = self._get_week_date_range()
-
-        self.env['hr.attendance.overtime.line'].search([
-            ('date', '<=', date_start),
-            ('date', '>=', date_end),
+        return [
+            ('date', '>=', date_start),
+            ('date', '<=', date_end),
             ('employee_id', 'in', self.employee_id.ids)
-        ]).unlink()
+        ]
 
-        Rule.search([]).process_rules(self) # we get all rules for now (TODO)
+    def _update_overtime(self, attendance_domain=None):
+        if not attendance_domain:
+            attendance_domain = self._get_overtimes_to_update_domain()
+
+        Rule = self.env['hr.attendance.overtime.rule']
+        self.env['hr.attendance.overtime.line'].search(attendance_domain).unlink()
+        all_attendances = self.env['hr.attendance'].search(attendance_domain).filtered('check_out')
+        version_map = all_attendances._get_versions_by_employee_and_date()
+
+        overtime_vals_list = []
+        for employee, attendances in all_attendances.grouped('employee_id').items():
+            # 2 versions - same ruleset: process together
+            # 2 versions - different rulesets: attendances don't see each other
+            for ruleset, attendances in attendances.grouped(
+                lambda a: version_map[a.employee_id][a.date].ruleset_id
+            ).items():
+                if not ruleset:
+                    continue
+                overtime_vals_list.extend(
+                    ruleset.rule_ids._generate_overtime_vals(employee, attendances, version_map)
+                )
+        self.env['hr.attendance.overtime.line'].create(overtime_vals_list)
+        # TODO more specific last arg
+        self.env.add_to_compute(self._fields['overtime_hours'], self)
+        self.env.add_to_compute(self._fields['validated_overtime_hours'], self)
+        self.env.add_to_compute(self._fields['expected_hours'], self)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -327,20 +342,19 @@ class HrAttendance(models.Model):
             vals['employee_id'] not in self.env.user.employee_ids.ids and \
             not self.env.user.has_group('hr_attendance.group_hr_attendance_officer'):
             raise AccessError(_("Do not have access, user cannot edit the attendances that are not his own."))
-        attendances_dates = self._get_attendances_dates()
+        domain_pre = self._get_overtimes_to_update_domain()
         result = super(HrAttendance, self).write(vals)
         if any(field in vals for field in ['employee_id', 'check_in', 'check_out']):
             # Merge attendance dates before and after write to recompute the
             # overtime if the attendances have been moved to another day
-            for emp, dates in self._get_attendances_dates().items():
-                attendances_dates[emp] |= dates
-            self._update_overtime(attendances_dates)
+            domain_post = self._get_overtimes_to_update_domain()
+            self._update_overtime(Domain.OR([domain_pre, domain_post]))
         return result
 
     def unlink(self):
-        attendances_dates = self._get_attendances_dates()
+        domain = self._get_overtimes_to_update_domain()
         res = super().unlink()
-        self._update_overtime(attendances_dates)
+        self._update_overtime(domain)
         return res
 
     def copy(self, default=None):

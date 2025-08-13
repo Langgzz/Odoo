@@ -23,6 +23,7 @@
                 <field name="time_stop"/>
                 <field name="employee_id"/>
                 <field name="duration" widget="float_time"/>
+                <field name="rules_display"/>
             </list>
         </field>
     </record>
