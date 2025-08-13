@@ -1,13 +1,13 @@
+from odoo.addons.sms_twilio.tests.common import MockSmsTwilio
 from odoo.tools import mute_logger
-from odoo.tests import tagged
+from odoo.tests import tagged, users
 from odoo.tests.common import HttpCase
 
-from odoo.addons.sms.tests.common import SMSCase
-from odoo.addons.sms_twilio.tests.common import MockSmsTwilioApi
 
+@tagged('post_install', '-at_install', 'twilio')
+class TestSmsTwilioController(MockSmsTwilio, HttpCase):
 
-@tagged('post_install', '-at_install')
-class TestSmsTwilioController(MockSmsTwilioApi, SMSCase, HttpCase):
+    @users('employee')
     def test_sms_twilio_controller_flows(self):
         """Test that the controller correctly processes the webhook calls we receive from Twilio"""
         # All good
@@ -58,6 +58,7 @@ class TestSmsTwilioController(MockSmsTwilioApi, SMSCase, HttpCase):
                         'failure_reason': test["expected_webhook_failure_reason"],
                     }])
 
+    @users('employee')
     def test_sms_twilio_controller_security_status(self):
         webhook_fake_response = {
             **self.webhook_ok_response,

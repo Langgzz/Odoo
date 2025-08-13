@@ -11,6 +11,7 @@ _logger = logging.getLogger(__name__)
 
 
 class SmsApiTwilio(SmsApiBase):
+
     def _sms_twilio_send_request(self, to_number, body, uuid):
         company_sudo = (self.company or self.env.company).sudo()
         company_sudo._assert_twilio_sid()

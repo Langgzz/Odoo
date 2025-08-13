@@ -1,14 +1,14 @@
 from unittest.mock import patch
 
-from odoo.tests import common, tagged
-
-from odoo.addons.sms.tests.common import SMSCase
 from odoo.addons.sms.models.sms_sms import SmsSms
-from odoo.addons.sms_twilio.tests.common import MockSmsTwilioApi
+from odoo.addons.sms_twilio.tests.common import MockSmsTwilio
+from odoo.tests import tagged, users
 
 
-@tagged('post_install', '-at_install')
-class TestSmsTwilio(MockSmsTwilioApi, SMSCase, common.TransactionCase):
+@tagged('post_install', '-at_install', 'twilio')
+class TestSmsTwilio(MockSmsTwilio):
+
+    @users('employee')
     def test_send_sms_composer(self):
         with self.setup_and_mock_sms_twilio_gateway():
             for partner, number, body, expected_status, expected_failure_type, expected_to_delete in [
@@ -31,18 +31,19 @@ class TestSmsTwilio(MockSmsTwilioApi, SMSCase, common.TransactionCase):
                         fields_values={"to_delete": expected_to_delete},
                     )
 
+    @users('employee')
     def test_multi_company_diff_providers(self):
         """Test that in a multi company environement, where each company decides how it should send SMS, that we respect this choice"""
         company_twilio = self.env.company
-        company_twilio.write({
+        company_twilio.sudo().write({
             "name": "Company 1 (Twilio)",
             "sms_provider": "twilio",
         })
-        company_iap = self.env['res.company'].create({
+        company_iap = self.env['res.company'].sudo().create({
             'name': "Company 2 (IAP)",
             "sms_provider": "iap",
         })
-        self.env.user.company_ids |= company_iap
+        self.env.user.sudo().company_ids |= company_iap
 
         partners_twilio = self.env['res.partner'].create([{
             "name": f"Partner Twilio {i}",
