@@ -53,17 +53,9 @@ export class CustomizeMailingPlugin extends Plugin {
          * @param {Document} contentDocument
          * @returns {CSSStyleSheet}
          */
-        extra_stylesheet_preview_dialog: (contentDocument) => {
-            const cssRules = this.styleSheet.cssRules;
-            const newStyleSheet = new contentDocument.defaultView.CSSStyleSheet();
-            for (const cssRule of cssRules) {
-                const previewRule = cssRule.cssText.replace(
-                    this.cssPrefix,
-                    ".o_add_snippets_preview"
-                );
-                newStyleSheet.insertRule(previewRule);
-            }
-            return newStyleSheet;
+        snippet_preview_dialog_stylesheets_handlers: ({ iframe }) => {
+            const styleSheet = this.extractStylesheetForPreview(iframe.contentDocument);
+            iframe.contentDocument.adoptedStyleSheets.push(styleSheet);
         },
     };
     getRule = memoize((selector) => this._getRule(selector));
@@ -115,6 +107,16 @@ export class CustomizeMailingPlugin extends Plugin {
                 (styleObject[styleName] ?? "").match(priorityRegex)?.[1] ? "important" : "",
         });
         return ruleStyle;
+    }
+
+    extractStylesheetForPreview(contentDocument) {
+        const cssRules = this.styleSheet.cssRules;
+        const newStyleSheet = new contentDocument.defaultView.CSSStyleSheet();
+        for (const cssRule of cssRules) {
+            const previewRule = cssRule.cssText.replace(this.cssPrefix, ".o_add_snippets_preview");
+            newStyleSheet.insertRule(previewRule);
+        }
+        return newStyleSheet;
     }
 
     setupMailingVariables() {
