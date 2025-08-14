@@ -26,8 +26,8 @@ export class MassMailingHtmlField extends HtmlMailField {
     };
     static props = {
         ...HtmlField.props,
+        inlineField: { type: String },
         filterTemplates: { type: Boolean, optional: true },
-        inlineField: { type: String, optional: true },
     };
 
     setup() {
@@ -149,6 +149,21 @@ export class MassMailingHtmlField extends HtmlMailField {
             });
         }
         return props;
+    }
+
+    /**
+     * Contrary to the super method, toggling the codeView in mass_mailing
+     * does not keep the editor alive, as the editor does properly support
+     * reinsertion. Instead, a new editor will be reconstructed from the
+     * codeView value, and all plugins will be instantiated from scratch.
+     * @override
+     */
+    async toggleCodeView() {
+        await this.commitChanges();
+        this.state.showCodeView = !this.state.showCodeView;
+        if (!this.state.showCodeView && this.editor) {
+            this.state.key++;
+        }
     }
 
     /**
