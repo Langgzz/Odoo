@@ -78,13 +78,15 @@ const strftimeToHumanFormat = memoize(function strftimeToHumanFormat(value) {
  *
  */
 export class BaseImportModel {
-    constructor({ env, resModel, context, orm }) {
+    constructor({ env, action, context, orm, actionService }) {
         this.id = 1;
         this.env = env;
         this.orm = orm;
+        this.actionService = actionService;
+
         this.handleInterruption = false;
 
-        this.resModel = resModel;
+        this.action = action;
         this.context = context || {};
 
         this.fields = [];
@@ -231,6 +233,18 @@ export class BaseImportModel {
     }
 
     async init() {
+        if (!this.action) {
+            if (this.actionService.currentController?.action?.id) {
+                this.action = await this.actionService.loadAction(
+                    this.actionService.currentController.action.id
+                );
+            } else {
+                // If we don't have an action, and don't have a precedent action, we load the default app
+                this.env.bus.trigger("WEBCLIENT:LOAD_DEFAULT_APP");
+                return;
+            }
+        }
+        this.resModel = this.action.res_model || this.action.model_name;
         [this.importTemplates, this.id] = await Promise.all([
             this.orm.call(this.resModel, "get_import_templates", [], {
                 context: this.context,
@@ -863,6 +877,6 @@ export class BaseImportModel {
 /**
  * @returns {BaseImportModel}columns
  */
-export function useImportModel({ env, resModel, context, orm }) {
-    return useState(new BaseImportModel({ env, resModel, context, orm }));
+export function useImportModel({ env, action, context, orm, actionService }) {
+    return useState(new BaseImportModel({ env, action, context, orm, actionService }));
 }

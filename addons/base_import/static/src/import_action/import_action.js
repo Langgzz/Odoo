@@ -12,7 +12,6 @@ import { ImportDataContent } from "../import_data_content/import_data_content";
 import { ImportDataProgress } from "../import_data_progress/import_data_progress";
 import { ImportDataSidepanel } from "../import_data_sidepanel/import_data_sidepanel";
 import { useImportModel } from "../import_model";
-import { browser } from "@web/core/browser/browser";
 
 export class ImportAction extends Component {
     static template = "ImportAction";
@@ -26,24 +25,10 @@ export class ImportAction extends Component {
     };
     static props = { ...standardActionServiceProps };
     static path = "import";
+    static displayName = _t("Import a File");
 
     setup() {
         this.actionService = useService("action");
-        this.currentAction = JSON.parse(
-            this.props.action.params.currentAction ||
-                browser.sessionStorage.getItem("currentImportAction")
-        );
-        // if (!this.currentAction && this.actionService.currentController.action.id) {
-        //     // FIXME: This is not possible because we need an await!
-        //     // If we put it in a `then` the useImportModel won't work because it's an Hook
-        //     // Idem if we put it in the onWillStart
-        //     // Maybe we need to pass action and not resModel to the ImportModel, and he can load the action..... To check wiht AAB
-        //     this.currentAction = this.actionService.loadAction(
-        //         this.actionService.currentController.action.id
-        //     );
-        // }
-
-        browser.sessionStorage.setItem("currentImportAction", JSON.stringify(this.currentAction));
 
         this.notification = useService("notification");
         this.orm = useService("orm");
@@ -51,9 +36,10 @@ export class ImportAction extends Component {
 
         this.model = useImportModel({
             env: this.env,
-            resModel: this.currentAction.res_model,
+            action: JSON.parse(this.props.action.params.currentAction || null),
             context: this.props.action.params.context || {},
             orm: this.orm,
+            actionService: this.actionService,
         });
 
         this.state = useState({
@@ -121,7 +107,7 @@ export class ImportAction extends Component {
             name: _t("Imported records"),
             res_model: this.model.resModel,
             view_mode: "tree,form",
-            views: this.currentAction.views || [
+            views: this.model.action.views || [
                 [false, "list"],
                 [false, "form"],
             ],
