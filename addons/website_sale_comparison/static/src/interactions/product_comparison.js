@@ -17,13 +17,21 @@ export class ProductComparison extends Interaction {
         'input.product_id': { 't-on-change': this.onChangeVariant },
         '.o_comparelist_remove': { 't-on-click': this.removeProduct },
         'button[name="comparison_add_to_cart"]': { 't-on-click': this.addToCart },
+        'button[name="comparison_back_button"]': { 't-on-click': this.goBack },
+        'a[name="comparison_clear_all_button"]': { 't-on-click': this.clearAllProducts },
     };
 
     setup() {
         this.bus = new EventBus();
-        this.mountComponent(document.querySelector('main'), ProductComparisonBottomBar, { bus: this.bus });
+        this.mountComponent(
+            document.querySelector('main'),
+            ProductComparisonBottomBar,
+            {
+                bus: this.bus,
+            },
+        );
         this.position = 0;
-        
+
         // Mini sticky comparison elements
         this.miniStickyEl = null;
         this.mainScrollEl = null;
@@ -33,7 +41,7 @@ export class ProductComparison extends Interaction {
     start() {
         this._adaptToHeaderChange();
         this.registerCleanup(this.services.website_menus.registerCallback(this._adaptToHeaderChange.bind(this)));
-        
+
         // Initialize mini sticky comparison if on comparison page
         if (this.el.querySelector('#o_comparelist_table')) {
             this._initMiniStickyComparison();
@@ -58,13 +66,12 @@ export class ProductComparison extends Interaction {
             }));
         }
         if (!productId || this._checkProductAlreadyInComparison(productId)) {
-            this._updateDisabled(el, true);
+            comparisonUtils.updateDisabled(el, true);
             return;
         }
 
-        comparisonUtils.addComparisonProduct(productId);
-        this.bus.dispatchEvent(new CustomEvent('comparison_products_changed', { bubbles: true }));
-        this._updateDisabled(el, true);
+        comparisonUtils.addComparisonProduct(productId, this.bus);
+        comparisonUtils.updateDisabled(el, true);
     }
 
     /**
@@ -80,7 +87,7 @@ export class ProductComparison extends Interaction {
             const isDisabled = comparisonUtils.getComparisonProductIds().includes(
                 parseInt(productId)
             );
-            this._updateDisabled(button, isDisabled);
+            comparisonUtils.updateDisabled(button, isDisabled);
             button.dataset.productProductId = productId;
         }
     }
@@ -92,22 +99,12 @@ export class ProductComparison extends Interaction {
      */
     removeProduct(ev) {
         const productId = parseInt(ev.currentTarget.dataset.productProductId);
-        comparisonUtils.removeComparisonProduct(productId);
-        this.bus.dispatchEvent(new CustomEvent('comparison_products_changed', { bubbles: true }));
+        comparisonUtils.removeComparisonProduct(productId, this.bus);
 
         const productIds = comparisonUtils.getComparisonProductIds();
-        
-        if (window.location.pathname.includes('/shop/compare')) {
-            // On comparison page: redirect to avoid CSRF issues
-            const comparisonUrl = productIds.length 
-                ? `/shop/compare?products=${encodeURIComponent(productIds.join(','))}`
-                : '/shop/compare';
-            redirect(comparisonUrl);
-        } else {
-            // On other pages: redirect as usual
-            const comparisonUrl = `/shop/compare?products=${encodeURIComponent(productIds.join(','))}`;
-            redirect(productIds.length ? comparisonUrl : '/shop');
-        }
+        const comparisonUrl = `/shop/compare?products=${encodeURIComponent(productIds.join(','))}`;
+
+        redirect(productIds.length ? comparisonUrl : '/shop');
     }
 
     /**
@@ -129,6 +126,28 @@ export class ProductComparison extends Interaction {
         });
     }
 
+    /**
+     * Go back to previous page.
+     */
+    goBack() {
+        // Make sure there is a previous page to go back to
+        if (window.history > 2) {
+            window.history.back();
+        }
+        else {
+            window.location.href = '/shop';
+        }
+    }
+
+    /**
+     * Clear all products from the comparison.
+     */
+    clearAllProducts() {
+        const productIds = comparisonUtils.getComparisonProductIds();
+        comparisonUtils.clearComparisonProducts(this.bus);
+        comparisonUtils.updateDisabledProducts(productIds);
+    }
+
     //--------------------------------------------------------------------------
     // Private
     //--------------------------------------------------------------------------
@@ -140,7 +159,7 @@ export class ProductComparison extends Interaction {
      */
     _adaptToHeaderChange() {
         let position = 0;
-        
+
         // Calculate total height of fixed elements at top
         for (const el of this.el.ownerDocument.querySelectorAll(".o_top_fixed_element")) {
             position += el.offsetHeight;
@@ -149,7 +168,7 @@ export class ProductComparison extends Interaction {
         if (this.position !== position) {
             this.position = position;
             this.updateContent();
-            
+
             // Update mini sticky position if it exists
             if (this.miniStickyEl) {
                 this.miniStickyEl.style.top = `${position}px`;
@@ -165,30 +184,30 @@ export class ProductComparison extends Interaction {
     _initMiniStickyComparison() {
         this.miniStickyEl = this.el.querySelector('#miniStickyComparison');
         const productImagesEl = this.el.querySelector('#o_comparelist_table ul:first-of-type');
-        
+
         if (!this.miniStickyEl || !productImagesEl) return;
-        
+
         // Set initial position
         this.miniStickyEl.style.top = `${this.position}px`;
-        
+
         // Get scroll containers
         this.mainScrollEl = this.el.querySelector('.table-comparator').closest('.overflow-x-auto');
         this.miniScrollEl = this.miniStickyEl.querySelector('.overflow-x-auto');
-        
+
         // Handle vertical scroll (show/hide mini sticky)
         const handleVerticalScroll = () => {
             const rect = productImagesEl.getBoundingClientRect();
             const shouldShow = rect.bottom < this.position + 20;
-            
+
             this.miniStickyEl.classList.toggle('show', shouldShow);
             this.miniStickyEl.classList.toggle('d-none', !shouldShow);
-            
+
             // Sync horizontal position when showing
             if (shouldShow && this.mainScrollEl && this.miniScrollEl) {
                 this.miniScrollEl.scrollLeft = this.mainScrollEl.scrollLeft;
             }
         };
-        
+
         // Handle horizontal scroll sync
         const syncScroll = (source, target) => {
             if (!source._syncing) {
@@ -197,19 +216,19 @@ export class ProductComparison extends Interaction {
                 requestAnimationFrame(() => target._syncing = false);
             }
         };
-        
+
         // Bind events
         window.addEventListener('scroll', handleVerticalScroll, { passive: true });
         if (this.mainScrollEl && this.miniScrollEl) {
             this.mainScrollEl.addEventListener('scroll', () => syncScroll(this.mainScrollEl, this.miniScrollEl), { passive: true });
             this.miniScrollEl.addEventListener('scroll', () => syncScroll(this.miniScrollEl, this.mainScrollEl), { passive: true });
         }
-        
+
         // Cleanup
         this.registerCleanup(() => {
             window.removeEventListener('scroll', handleVerticalScroll);
         });
-        
+
         // Initial check
         handleVerticalScroll();
     }
@@ -253,11 +272,6 @@ export class ProductComparison extends Interaction {
             return true;
         }
         return false;
-    }
-
-    _updateDisabled(el, isDisabled) {
-        el.disabled = isDisabled;
-        el.classList.toggle('disabled', isDisabled);
     }
 }
 

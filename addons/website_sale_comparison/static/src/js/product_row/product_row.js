@@ -20,10 +20,8 @@ export class ProductRow extends Component {
      * Remove the product from the comparison.
      */
     removeProduct() {
-        comparisonUtils.removeComparisonProduct(this.props.id);
-        this.props.bus.dispatchEvent(
-            new CustomEvent('comparison_products_changed', { bubbles: true })
-        );
+        comparisonUtils.removeComparisonProduct(this.props.id, this.props.bus);
+        comparisonUtils.updateDisabledProducts([this.props.id]);
     }
 
     /**

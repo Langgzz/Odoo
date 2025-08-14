@@ -31,15 +31,12 @@ class ProductProduct(models.Model):
         for pa in attributes:
             categories[pa.category_id][pa] = OrderedDict([(
                 product,
+                product.product_template_attribute_value_ids.filtered(
+                    lambda ptav: ptav.attribute_id == pa) or
+                # If no_variant, show all possible values
                 product.attribute_line_ids.filtered(lambda ptal: ptal.attribute_id == pa).value_ids
             ) for product in self])
         return categories
-
-    def _get_combination_name(self):
-        return self.product_template_attribute_value_ids._get_combination_name()
-
-    def _get_line_header(self):
-        return self.name
 
     def _get_image_1024_url(self):
         """ Returns the local url of the product main image.

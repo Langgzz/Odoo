@@ -17,17 +17,9 @@ export class ProductComparisonBottomBar extends Component {
         this.formatCurrency = formatCurrency;
         this.state = useState({
             products: new Map(),
-            isFullwidth: this._detectFullwidthLayout()
         });
-        useBus(this.props.bus, 'comparison_products_changed', (_) => this._loadProducts());
+        useBus(this.props.bus, comparisonUtils.COMPARISON_EVENT.type, (_) => this._loadProducts());
         onWillStart(this._loadProducts);
-    }
-
-    /**
-     * Detect if the current page uses a full-width layout.
-     */
-    _detectFullwidthLayout() {
-        return document.querySelector('.oe_website_sale')?.classList.contains('container-fluid');
     }
 
     /**
@@ -47,8 +39,24 @@ export class ProductComparisonBottomBar extends Component {
         this.state.products.clear();
         productData.forEach((product) => this.state.products.set(product.id, product));
         if (productIds.length > productData.length) {
-            comparisonUtils.setComparisonProductIds(this.state.products.keys());
+            comparisonUtils.setComparisonProductIds(this.state.products.keys(), this.props.bus);
         }
+    }
+
+    /**
+     * Clear all products from the comparison.
+     */
+    clearAllProducts() {
+        const productIds = comparisonUtils.getComparisonProductIds();
+        comparisonUtils.clearComparisonProducts(this.props.bus);
+        comparisonUtils.updateDisabledProducts(productIds);
+    }
+
+    /**
+     * Detect if the current page uses a full-width layout.
+     */
+    get isFullwidth() {
+        return document.querySelector('.oe_website_sale')?.classList.contains('container-fluid');
     }
 
     /**
@@ -77,45 +85,4 @@ export class ProductComparisonBottomBar extends Component {
         return window.location.pathname.includes('/shop/compare');
     }
 
-    /**
-     * Clear all products from the comparison.
-     */
-    clearAll() {
-        this._clearComparisonList();
-    }
-
-    /**
-     * "Done comparing" action - clears all products and goes to shop.
-     */
-    doneComparing() {
-        this._clearComparisonList();
-        window.location.href = '/shop';
-    }
-
-    /**
-     * Go back to previous page.
-     */
-    goBack() {
-        // Store current URL to detect if back navigation worked
-        const currentUrl = window.location.href;
-        
-        // Try to go back
-        window.history.back();
-        
-        // Fallback: if we're still on the same page after a short delay, redirect to shop
-        setTimeout(() => {
-            if (window.location.href === currentUrl) {
-                window.location.href = '/shop';
-            }
-        }, 100);
-    }
-
-
-    /**
-     * Shared logic to clear the comparison list.
-     */
-    _clearComparisonList() {
-        comparisonUtils.setComparisonProductIds([]);
-        this.props.bus.dispatchEvent(new CustomEvent('comparison_products_changed', { bubbles: true }));
-    }
 }
