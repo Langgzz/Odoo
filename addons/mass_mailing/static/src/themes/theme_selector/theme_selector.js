@@ -5,7 +5,7 @@ import { useService } from "@web/core/utils/hooks";
  * TODO EGGMAIL: maybe remove the t-key and config to use normal props/willupdateprops
  */
 export class ThemeSelector extends Component {
-    static template = "mass_mailing_egg.ThemeSelector";
+    static template = "mass_mailing.ThemeSelector";
     static props = {
         config: { type: Object },
     };
@@ -13,7 +13,7 @@ export class ThemeSelector extends Component {
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
-        this.themeService = useService("mass_mailing_egg.themes");
+        this.themeService = useService("mass_mailing.themes");
         this.config = this.props.config;
         this.themes = this.themeService.getThemes();
         this.favoriteTemplates = useState([]);

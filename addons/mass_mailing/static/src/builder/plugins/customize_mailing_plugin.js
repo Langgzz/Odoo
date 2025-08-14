@@ -2,7 +2,7 @@ import { BuilderAction } from "@html_builder/core/builder_action";
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
 import { memoize } from "@web/core/utils/functions";
-import { CUSTOMIZE_MAILING_VARIABLES } from "@mass_mailing_egg/builder/plugins/customize_mailing_variables";
+import { CUSTOMIZE_MAILING_VARIABLES } from "@mass_mailing/builder/plugins/customize_mailing_variables";
 import { CUSTOMIZE_MAILING_VARIABLES_DEFAULTS } from "./customize_mailing_variables";
 
 const RE_SELECTOR_ENDS_WITH_GT_STAR = />\s*\*\s*$/;
@@ -232,7 +232,7 @@ export class CustomizeMailingPlugin extends Plugin {
 }
 
 export class CustomizeMailingVariable extends BuilderAction {
-    static id = "mass_mailing_egg.CustomizeMailingVariable";
+    static id = "mass_mailing.CustomizeMailingVariable";
     static dependencies = ["builderActions", "mass_mailing.CustomizeMailingPlugin", "history"];
     isApplied({ value }) {
         return this.getValue(...arguments) === value;

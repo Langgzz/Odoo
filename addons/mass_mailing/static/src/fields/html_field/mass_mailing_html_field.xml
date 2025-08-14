@@ -1,5 +1,5 @@
 <templates>
-    <t t-name="mass_mailing_egg.HtmlField">
+    <t t-name="mass_mailing.HtmlField">
         <t t-if="state.showThemeSelector">
             <ThemeSelector config="getThemeSelectorConfig()"/>
         </t>

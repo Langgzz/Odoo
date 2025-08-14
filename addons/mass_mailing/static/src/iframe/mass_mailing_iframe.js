@@ -24,7 +24,7 @@ import { _t } from "@web/core/l10n/translation";
 const IFRAME_VALUE_SELECTOR = ".o_mass_mailing_value";
 
 export class MassMailingIframe extends Component {
-    static template = "mass_mailing_egg.MassMailingIframe";
+    static template = "mass_mailing.MassMailingIframe";
     static components = {
         LazyComponent,
         LocalOverlayContainer,
@@ -227,17 +227,17 @@ export class MassMailingIframe extends Component {
     async loadAssetsEditBundle() {
         await Promise.all([
             // TODO EGGMAIL: properly investigate the required style and JS (need bootstrap js? other js?)
-            loadBundle("mass_mailing_egg.assets_iframe_style", {
+            loadBundle("mass_mailing.assets_iframe_style", {
                 targetDoc: this.iframeRef.el.contentDocument,
                 css: true,
                 js: false,
             }),
             // TODO EGGMAIL: handle dark mode assets
             // TODO EGGMAIL: to remove following 2 assets if interactions are not needed
-            loadBundle("mass_mailing_egg.assets_iframe_core", {
+            loadBundle("mass_mailing.assets_iframe_core", {
                 targetDoc: this.iframeRef.el.contentDocument,
             }),
-            loadBundle("mass_mailing_egg.assets_iframe_edit", {
+            loadBundle("mass_mailing.assets_iframe_edit", {
                 targetDoc: this.iframeRef.el.contentDocument,
             }),
         ]);
@@ -263,11 +263,11 @@ export class MassMailingIframe extends Component {
     }
 
     renderHeadContent() {
-        return this.renderToIframeRealmFragment("mass_mailing_egg.IframeHead");
+        return this.renderToIframeRealmFragment("mass_mailing.IframeHead");
     }
 
     renderBodyContent() {
-        return this.renderToIframeRealmFragment("mass_mailing_egg.IframeBody");
+        return this.renderToIframeRealmFragment("mass_mailing.IframeBody");
     }
 
     getBuilderProps() {
@@ -292,7 +292,7 @@ export class MassMailingIframe extends Component {
             toggleCodeView: this.props.toggleCodeView,
             onEditorLoad: this.props.onEditorLoad,
             getThemeTab: () =>
-                odoo.loader.modules.get("@mass_mailing_egg/builder/tabs/design_tab").DesignTab,
+                odoo.loader.modules.get("@mass_mailing/builder/tabs/design_tab").DesignTab,
             themeTabDisplayName: _t("Design"),
         };
     }

@@ -7,7 +7,7 @@ import { DYNAMIC_PLACEHOLDER_PLUGINS } from "@html_editor/backend/plugin_sets";
 import { MassMailingColorPlugin } from "./plugins/color_plugin";
 
 export class MassMailingBuilder extends Component {
-    static template = "mass_mailing_egg.MassMailingBuilder";
+    static template = "mass_mailing.MassMailingBuilder";
     static components = { Builder };
     static props = {
         builderProps: { type: Object },
@@ -47,4 +47,4 @@ export class MassMailingBuilder extends Component {
     }
 }
 
-registry.category("lazy_components").add("mass_mailing_egg.MassMailingBuilder", MassMailingBuilder);
+registry.category("lazy_components").add("mass_mailing.MassMailingBuilder", MassMailingBuilder);

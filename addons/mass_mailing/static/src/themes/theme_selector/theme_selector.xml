@@ -1,5 +1,5 @@
 <templates id="template">
-    <div t-name="mass_mailing_egg.ThemeSelector" class="o_mail_theme_selector">
+    <div t-name="mass_mailing.ThemeSelector" class="o_mail_theme_selector">
         <div class="o_mailing_template_preview_wrapper d-inline-block w-100">
             <div t-foreach="favoriteTemplates" t-as="template" t-key="template_index"
                 class="o_mail_template_preview d-inline-block dropdown-item"

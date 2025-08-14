@@ -1,6 +1,6 @@
 <templates>
 
-<t t-name="mass_mailing_egg.MassMailingBuilder">
+<t t-name="mass_mailing.MassMailingBuilder">
     <Builder t-props="builderProps"/>
 </t>
 

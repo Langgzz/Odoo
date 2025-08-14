@@ -3,7 +3,7 @@ import { useOptionsSubEnv } from "@html_builder/utils/utils";
 import { OptionsContainer } from "@html_builder/sidebar/option_container";
 
 export class DesignTab extends Component {
-    static template = "mass_mailing_egg.DesignTab";
+    static template = "mass_mailing.DesignTab";
     static components = { OptionsContainer };
     static props = {
         colorPresetToShow: { optional: true },

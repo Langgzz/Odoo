@@ -71,7 +71,7 @@ export class ThemeModel extends Reactive {
             }
             // Wrap the Theme `html` with a technical layout.
             themeOptions.html = markup(
-                renderToString("mass_mailing_egg.ThemeLayout", themeOptions)
+                renderToString("mass_mailing.ThemeLayout", themeOptions)
             );
             this.loadedThemes.set(themeOptions.name, themeOptions);
         }
@@ -137,7 +137,7 @@ export class ThemeModel extends Reactive {
     }
 }
 
-registry.category("services").add("mass_mailing_egg.themes", {
+registry.category("services").add("mass_mailing.themes", {
     dependencies: ["orm"],
 
     start(env, { orm }) {

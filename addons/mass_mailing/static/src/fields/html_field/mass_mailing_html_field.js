@@ -4,8 +4,8 @@ import {
 } from "@mail/views/web/fields/html_mail_field/html_mail_field";
 import { registry } from "@web/core/registry";
 import { LocalOverlayContainer } from "@html_editor/local_overlay_container";
-import { MassMailingIframe } from "@mass_mailing_egg/iframe/mass_mailing_iframe";
-import { ThemeSelector } from "@mass_mailing_egg/themes/theme_selector/theme_selector";
+import { MassMailingIframe } from "@mass_mailing/iframe/mass_mailing_iframe";
+import { ThemeSelector } from "@mass_mailing/themes/theme_selector/theme_selector";
 import { onWillUpdateProps, status, toRaw, useEffect, useRef } from "@odoo/owl";
 import { useChildRef, useService } from "@web/core/utils/hooks";
 import { useTransition } from "@web/core/transition";
@@ -17,7 +17,7 @@ import { MAIN_PLUGINS as MAIN_EDITOR_PLUGINS } from "@html_editor/plugin_sets";
 import { DynamicPlaceholderPlugin } from "@html_editor/others/dynamic_placeholder_plugin";
 
 export class MassMailingHtmlField extends HtmlMailField {
-    static template = "mass_mailing_egg.HtmlField";
+    static template = "mass_mailing.HtmlField";
     static components = {
         ...HtmlMailField.components,
         LocalOverlayContainer,
@@ -33,7 +33,7 @@ export class MassMailingHtmlField extends HtmlMailField {
     setup() {
         super.setup();
         this.alwaysComputeInlineEditorContent = false;
-        this.themeService = useService("mass_mailing_egg.themes");
+        this.themeService = useService("mass_mailing.themes");
         this.ui = useService("ui");
         Object.assign(this.state, {
             showThemeSelector: this.props.record.isNew,
@@ -299,4 +299,4 @@ export const massMailingHtmlField = {
     fieldDependencies: [{ name: "body_html", type: "html", readonly: "false" }],
 };
 
-registry.category("fields").add("mass_mailing_egg_html", massMailingHtmlField);
+registry.category("fields").add("mass_mailing_html", massMailingHtmlField);

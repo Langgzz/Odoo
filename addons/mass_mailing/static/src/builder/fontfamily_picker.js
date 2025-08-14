@@ -13,7 +13,7 @@ export const FONT_FAMILIES = {
 };
 
 export class FontFamilyPicker extends BaseOptionComponent {
-    static template = "mass_mailing_egg.FontFamilyPicker";
+    static template = "mass_mailing.FontFamilyPicker";
     static props = {
         action: String,
         actionParam: Object,

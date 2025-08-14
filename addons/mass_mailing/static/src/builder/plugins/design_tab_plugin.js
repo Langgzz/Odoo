@@ -28,42 +28,42 @@ class DesignTabPlugin extends Plugin {
             withSequence(
                 OPTION_POSITIONS.BODY,
                 this.getDesignOptionBlock("design-body", {
-                    template: "mass_mailing_egg.DesignBodyOption",
+                    template: "mass_mailing.DesignBodyOption",
                     title: _t("Body"),
                 })
             ),
             withSequence(
                 OPTION_POSITIONS.HEADINGS,
                 this.getDesignOptionBlock("design-headings", {
-                    template: "mass_mailing_egg.DesignHeadingsOption",
+                    template: "mass_mailing.DesignHeadingsOption",
                     title: _t("Heading"),
                 })
             ),
             withSequence(
                 OPTION_POSITIONS.PARAGRAPH,
                 this.getDesignOptionBlock("design-paragraph", {
-                    template: "mass_mailing_egg.DesignParagraphOption",
+                    template: "mass_mailing.DesignParagraphOption",
                     title: _t("Paragraph"),
                 })
             ),
             withSequence(
                 OPTION_POSITIONS.BUTTON,
                 this.getDesignOptionBlock("design-button", {
-                    template: "mass_mailing_egg.DesignButtonOption",
+                    template: "mass_mailing.DesignButtonOption",
                     title: _t("Button"),
                 })
             ),
             withSequence(
                 OPTION_POSITIONS.LINK,
                 this.getDesignOptionBlock("design-link", {
-                    template: "mass_mailing_egg.DesignLinkOption",
+                    template: "mass_mailing.DesignLinkOption",
                     title: _t("Link"),
                 })
             ),
             withSequence(
                 OPTION_POSITIONS.SEPARATORS,
                 this.getDesignOptionBlock("design-separators", {
-                    template: "mass_mailing_egg.DesignSeparatorOption",
+                    template: "mass_mailing.DesignSeparatorOption",
                     title: _t("Separator"),
                 })
             ),
