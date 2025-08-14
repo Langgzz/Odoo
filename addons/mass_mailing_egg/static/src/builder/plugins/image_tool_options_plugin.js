@@ -1,7 +1,9 @@
 import { ImageToolOption } from "@html_builder/plugins/image/image_tool_option";
 import { CropImageAction } from "@html_builder/plugins/image/image_tool_option_plugin";
+import { IMAGE_TOOL } from "@html_builder/utils/option_sequence";
 import { Plugin } from "@html_editor/plugin";
 import { closestElement } from "@html_editor/utils/dom_traversal";
+import { withSequence } from "@html_editor/utils/resource";
 import { registry } from "@web/core/registry";
 import { patch } from "@web/core/utils/patch";
 
@@ -26,6 +28,12 @@ class ImageToolOptionPlugin extends Plugin {
                 method: "replace",
                 value: MassMailingImageToolOption,
             },
+        ],
+        builder_options: [
+            withSequence(IMAGE_TOOL, {
+                template: "mass_mailing.FaSizeOption",
+                selector: "span.fa, i.fa",
+            }),
         ],
     };
 }
