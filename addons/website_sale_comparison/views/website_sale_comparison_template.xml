@@ -221,11 +221,11 @@
                     <h1 class="h4 mt-4 mb-3 ms-2">Compare Products</h1>
 
                     <!-- Mini sticky product overview (initially hidden) -->
-                    <div class="o_comparison_mini_sticky fixed-top d-none bg-body" id="miniStickyComparison">
+                    <div class="o_wsale_comparison_mini_sticky fixed-top d-none bg-body" id="miniStickyComparison">
                         <div t-attf-class="px-3 #{is_view_active('website_sale.shop_fullwidth') and 'container-fluid' or 'container'}">
-                            <div class="overflow-x-auto">
+                            <div class="o_wsale_comparison_scroll_container overflow-x-auto">
                                 <ul class="list-unstyled d-flex align-items-stretch mb-0 py-3">
-                                    <li t-foreach="products" t-as="product" class="o_ws_compare_table_column flex-shrink-0">
+                                    <li t-foreach="products" t-as="product" class="o_wsale_compare_table_column flex-shrink-0">
                                         <a t-att-href="product.website_url" class="d-flex align-items-center gap-2 text-decoration-none text-truncate">
                                             <t t-set="combination_info" t-value="product._get_combination_info_variant()"/>
                                             <div class="o_mini_product_img_container flex-shrink-0">
@@ -269,7 +269,7 @@
                             <div class="table-comparator position-relative" id="o_comparelist_table">
                                 <t t-set="attrib_categories" t-value="products._prepare_categories_for_display()"/>
                                 <ul class="list-unstyled d-flex mb-0">
-                                    <li t-foreach="products" t-as="product" class="o_ws_compare_table_column position-relative d-flex flex-column flex-shrink-0">
+                                    <li t-foreach="products" t-as="product" class="o_wsale_compare_table_column position-relative d-flex flex-column flex-shrink-0">
                                         <t t-set="combination_info" t-value="product._get_combination_info_variant()"/>
                                         <a t-att-href="product.website_url">
                                             <img
@@ -292,7 +292,7 @@
                                     </li>
                                 </ul>
                                 <ul class="list-unstyled d-flex mb-0 pt-3 pb-5">
-                                    <li t-foreach="products" t-as="product" class="o_ws_compare_table_column position-relative d-flex flex-column flex-shrink-0">
+                                    <li t-foreach="products" t-as="product" class="o_wsale_compare_table_column position-relative d-flex flex-column flex-shrink-0">
                                         <t t-set="combination_info" t-value="product._get_combination_info_variant()"/>
                                         <div class="product_summary d-flex flex-column h-100">
                                             <a t-att-href="product.website_url">
@@ -302,13 +302,11 @@
                                                 <span t-out="combination_info['price']"
                                                         t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"/>
                                                 <del t-if="combination_info.get('compare_list_price') and (combination_info['compare_list_price'] &gt; combination_info['price'])"
-                                                        t-attf-class="text-muted mr8"
-                                                        style="white-space: nowrap;"
+                                                        class="me-2 text-muted text-nowrap"
                                                         t-esc="combination_info['compare_list_price']"
                                                         t-options="{'widget': 'monetary', 'display_currency': website.currency_id}" />
                                                 <del t-else=""
-                                                        t-attf-class="text-muted mr8 {{'' if combination_info['has_discounted_price'] else 'd-none'}}"
-                                                        style="white-space: nowrap;"
+                                                        t-attf-class="text-muted me-2 text-nowrap {{'' if combination_info['has_discounted_price'] else 'd-none'}}"
                                                         t-out="combination_info['list_price']"
                                                         t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"/>
                                                 <small t-if="combination_info.get('base_unit_price')"
@@ -346,7 +344,7 @@
                                         </h6>
                                     </div>
                                     <ul t-foreach="attrib_categories[category]" t-as="attribute" t-att-class="'list-unstyled d-flex mb-0 py-3 o_ws_category_%d %s' % (category.id, 'border-bottom' if not attribute_last else '')">
-                                        <li t-foreach="attrib_categories[category][attribute]" t-as="product" class="o_ws_compare_table_column d-flex flex-column flex-shrink-0">
+                                        <li t-foreach="attrib_categories[category][attribute]" t-as="product" class="o_wsale_compare_table_column d-flex flex-column flex-shrink-0">
                                             <div>
                                                 <t t-if="attrib_categories[category][attribute][product]">
                                                     <div class="small text-muted" t-field="attribute.name"/>
@@ -365,7 +363,7 @@
                                 <t t-if="is_view_active('website_sale.product_tags') and any([product.all_product_tag_ids for product in products])">
                                     <h6 class="d-table position-sticky start-0 mb-0">Tags</h6>
                                     <ul class="list-unstyled d-flex border-bottom mb-0 py-3">
-                                        <li t-foreach="products" t-as="product" class="o_ws_compare_table_column d-flex flex-column align-items-center flex-shrink-0">
+                                        <li t-foreach="products" t-as="product" class="o_wsale_compare_table_column d-flex flex-column align-items-center flex-shrink-0">
                                             <div class="small text-muted">Tags</div>
                                             <t t-call="website_sale.product_tags">
                                                 <t t-set="all_product_tags" t-value="product.all_product_tag_ids"/>
@@ -380,8 +378,8 @@
                 <div class="oe_structure" id="oe_structure_website_sale_comparison_product_compare_2"/>
                 <div
                     class="align-items-end bottom-0 d-flex end-0 justify-content-end o_not_editable p-0 position-absolute top-0 start-0 pe-none">
-                    <div class="sticky-bottom flex-shrink-0 w-100 bg-body shadow-lg pe-auto">
-                        <div class="d-flex align-items-center gap-3 py-3">
+                    <div class="o_wsale_comparison_bottom_bar sticky-bottom flex-shrink-0 w-100 bg-body shadow-lg pe-auto">
+                        <div t-attf-class="d-flex align-items-center py-3 #{is_view_active('website_sale.shop_fullwidth') and 'container-fluid' or 'container'}">
                             <button
                                 class="btn btn-link ps-0 text-decoration-none"
                                 aria-label="Continue shopping"

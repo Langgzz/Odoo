@@ -6,7 +6,7 @@
 }
 
 .o_wsale_comparison_page {
-    .o_ws_compare_table_column {
+    .o_wsale_compare_table_column {
         --o-website-sale-comparison-table-column-width: #{map-get($container-max-widths, 'sm') / 2};
 
         @include media-breakpoint-up(xxl) {
@@ -41,7 +41,7 @@
 
 
     // Mini sticky comparison overview
-    .o_comparison_mini_sticky {
+    .o_wsale_comparison_mini_sticky {
         transform: translateY(-100%);
         transition: transform .4s ease-in-out;
         box-shadow: 0px 3px 3px rgba($black, .1);
@@ -53,6 +53,15 @@
 
         .o_mini_product_img_container {
             width: 2.5rem;
+        }
+
+        .o_wsale_comparison_scroll_container {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+
+            &::-webkit-scrollbar {
+              display: none;
+            }
         }
 
         &::after {
@@ -74,7 +83,7 @@
     }
 }
 
-.o_comparison_bottom_bar {
+.o_wsale_comparison_bottom_bar {
     .o_product_image {
         width: 2.5rem;
     }
@@ -89,14 +98,15 @@
         }
     }
 
-    // Style the main element when comparison bar is present
-    main:has(&) {
-        position: relative;
-        padding-bottom: 80px;
+}
 
-        // Offset floating bar when comparison bar is visible
-        #o_wsale_floating_bar {
-            bottom: calc(var(--_container-gap) + 80px) !important;
-        }
+// Style the <main> element when comparison bar is present
+:where(main:has(.o_wsale_comparison_bottom_bar)) {
+    position: relative;
+    padding-bottom: 80px;
+
+    // Offset floating bar when comparison bar is visible
+    #o_wsale_floating_bar {
+        bottom: calc(var(--_container-gap) + 80px) !important;
     }
 }

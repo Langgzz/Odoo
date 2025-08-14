@@ -4,11 +4,11 @@
         <div class="align-items-end bottom-0 d-flex end-0 justify-content-end o_not_editable p-0 position-absolute top-0 start-0 pe-none">
             <div
                 t-if="state.products.size and !isOnComparisonPage"
-                class="o_comparison_bottom_bar sticky-bottom flex-shrink-0 w-100 bg-body shadow-lg pe-auto"
+                class="o_wsale_comparison_bottom_bar sticky-bottom flex-shrink-0 w-100 bg-body shadow-lg pe-auto"
                 name="comparison_bottom_bar"
             >
-                <div t-attf-class="d-flex align-items-center gap-3 py-3 #{state.isFullwidth ? 'container-fluid' : 'container'}">
-                    <ul t-attf-class="list-unstyled d-none d-xl-flex flex-grow-1 flex-shrink-1 gap-3 overflow-hidden me-auto mb-0 #{state.isFullwidth ? 'o_wsale_comparison_bottom_bar_fullwidth' : ''}">
+                <div t-attf-class="d-flex align-items-center gap-3 py-3 #{isFullwidth ? 'container-fluid' : 'container'}">
+                    <ul t-attf-class="list-unstyled d-none d-xl-flex flex-grow-1 flex-shrink-1 gap-3 overflow-hidden me-auto mb-0 #{isFullwidth ? 'o_wsale_comparison_bottom_bar_fullwidth' : ''}">
                         <li
                             t-foreach="state.products.values()"
                             t-as="product"
@@ -25,9 +25,7 @@
                         </li>
                     </ul>
 
-                    <!-- Actions section -->
                     <div class="d-flex gap-2 justify-content-end flex-grow-1 flex-xl-grow-0 flex-shrink-0">
-                        <!-- Mobile: Show only count, products in offcanvas -->
                         <button
                             class="btn btn-light d-xl-none me-auto"
                             data-bs-toggle="offcanvas"
@@ -58,7 +56,6 @@
                     </div>
                 </div>
 
-                <!-- Mobile Offcanvas for product list (only on non-comparison pages) -->
                 <div
                     class="offcanvas offcanvas-bottom h-auto"
                     tabindex="-1" id="comparisonOffcanvas"
@@ -81,7 +78,6 @@
                             </li>
                         </ul>
 
-                        <!-- Mobile action buttons -->
                         <div class="d-flex gap-2 justify-content-end pt-3 border-top">
                             <button
                                 class="btn btn-light d-xl-none me-auto"
