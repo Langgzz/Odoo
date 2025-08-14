@@ -77,8 +77,8 @@ registerThreadAction("disconnect", {
     condition: (component) => component.rtc.selfSession?.in(component.thread?.rtc_session_ids),
     danger: true,
     open: (component) => component.rtc.toggleCall(component.thread),
-    icon: "fa fa-fw fa-phone text-danger",
-    iconLarge: "fa fa-fw fa-lg fa-phone text-danger",
+    icon: "fa fa-fw fa-phone",
+    iconLarge: "fa fa-fw fa-lg fa-phone",
     name: _t("Disconnect"),
     partition: false,
     setup(component) {
