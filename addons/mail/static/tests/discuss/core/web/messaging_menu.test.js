@@ -173,11 +173,11 @@ test("channel preview ignores messages from the past", async () => {
         parent_id: messageId,
         res_id: channelId,
     });
-    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search_read([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMember.id], {
+    pyEnv["discuss.channel.member"].write([self_member_id.id], {
         new_message_separator: newestMessageId + 1,
     });
     await start();

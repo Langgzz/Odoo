@@ -136,11 +136,11 @@ test("Jump to old reply should prompt jump to present", async () => {
         res_id: channelId,
         parent_id: oldestMessageId,
     });
-    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search_read([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMember.id], {
+    pyEnv["discuss.channel.member"].write([self_member_id.id], {
         new_message_separator: newestMessageId + 1,
     });
     await start();
@@ -185,11 +185,11 @@ test("Jump to old reply should prompt jump to present (RPC small delay)", async 
         res_id: channelId,
         parent_id: oldestMessageId,
     });
-    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search_read([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMember.id], {
+    pyEnv["discuss.channel.member"].write([self_member_id.id], {
         new_message_separator: newestMessageId + 1,
     });
     onRpcBefore("/discuss/channel/messages", tick); // small delay

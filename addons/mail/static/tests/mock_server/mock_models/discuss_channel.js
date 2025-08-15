@@ -160,12 +160,12 @@ export class DiscussChannel extends models.ServerModel {
             const subtype_xmlid = "mail.mt_comment";
             this.message_post(channel.id, makeKwArgs({ body, message_type, subtype_xmlid }));
         }
-        const isSelfMember =
+        const isself_member_id =
             DiscussChannelMember.search_count([
                 ["partner_id", "=", this.env.user.partner_id],
                 ["channel_id", "=", channel.id],
             ]) > 0;
-        if (isSelfMember) {
+        if (isself_member_id) {
             BusBus._sendone(
                 channel,
                 "mail.record/insert",
