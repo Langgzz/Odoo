@@ -486,6 +486,9 @@ export function classToStyle(element, cssRules) {
     const rulesToProcess = [];
     for (const rule of cssRules) {
         const nodes = element.querySelectorAll(rule.selector);
+        // if (rule.selector === "a:not(.btn):not(:has(> .fa))") {
+        //     debugger;
+        // }
         if (nodes.length) {
             rulesToProcess.push(rule);
         }

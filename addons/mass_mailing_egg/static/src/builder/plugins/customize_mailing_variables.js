@@ -74,7 +74,7 @@ export const CUSTOMIZE_MAILING_VARIABLES = Object.assign(
     generateSimpleMailingVariables("text", [`.${BASE_CONTAINER_CLASS}`, "p", "li"], textProperties),
     generateSimpleMailingVariables(
         "link",
-        ["a:not(.btn):not(.fa)", "a.btn.btn-link"],
+        ["a:not(.btn):not(:has(> .fa))", "a.btn.btn-link"],
         textProperties
     ),
     generateSimpleMailingVariables(
