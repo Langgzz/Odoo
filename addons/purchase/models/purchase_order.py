@@ -1089,9 +1089,11 @@ class PurchaseOrder(models.Model):
         )
         if seller:
             product_infos.update(
-                price=seller.price_discounted,
+                price=(seller.price_discounted * seller.product_uom_id.factor) / product.uom_id.factor,
                 min_qty=seller.min_qty,
             )
+            if self.product_id.uom_id != seller.product_uom_id:
+                product_infos['uomDisplayName'] = seller.product_uom_id.display_name
 
         return product_infos
 
@@ -1190,7 +1192,8 @@ class PurchaseOrder(models.Model):
                 uom_id=pol.product_uom_id)
             if seller:
                 # Fix the PO line's price on the seller's one.
-                pol.price_unit = seller.price_discounted
+                product = self.env['product.product'].browse(product_id)
+                pol.price_unit = (seller.price_discounted * seller.product_uom_id.factor) / product.uom_id.factor
         return pol.price_unit_discounted
 
     def _create_update_date_activity(self, updated_dates):
