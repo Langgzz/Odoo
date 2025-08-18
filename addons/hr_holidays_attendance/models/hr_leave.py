@@ -56,7 +56,10 @@ class HrLeave(models.Model):
                 continue
             employee = leave.employee_id.sudo()
             duration = leave.number_of_hours
-            if duration > employee.total_overtime:
+            leave_type = leave.holiday_status_id
+            remaining_overtime = employee.total_overtime - duration
+            excess_limit = leave_type.max_allowed_negative if leave_type.allows_negative else 0
+            if remaining_overtime < -excess_limit:
                 if employee.user_id == self.env.user:
                     raise ValidationError(_('You do not have enough extra hours to request this leave'))
                 raise ValidationError(_('The employee does not have enough extra hours to request this leave.'))
