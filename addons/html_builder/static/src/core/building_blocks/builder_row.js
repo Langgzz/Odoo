@@ -1,4 +1,10 @@
+<<<<<<< bf259781d43b6509cafccbf0e4523c8916fa46df
 import { Component, useEffect, useRef, useState, onMounted } from "@odoo/owl";
+||||||| 1090385952089d3502dba9292e3642c359f55c58
+import { Component, useEffect, useRef, useState } from "@odoo/owl";
+=======
+import { Component, onMounted, useRef, useState } from "@odoo/owl";
+>>>>>>> 34b3326cfddcc5c2c2e0b071f78ad7e7ae1d299c
 import {
     useVisibilityObserver,
     useApplyVisibility,
@@ -38,6 +44,7 @@ export class BuilderRow extends Component {
         }
 
         this.labelRef = useRef("label");
+<<<<<<< bf259781d43b6509cafccbf0e4523c8916fa46df
         this.collapseContentRef = useRef("collapse-content");
 
         useEffect(
@@ -56,6 +63,23 @@ export class BuilderRow extends Component {
                 }, 150);
             }
         });
+||||||| 1090385952089d3502dba9292e3642c359f55c58
+        useEffect(
+            (labelEl) => {
+                if (!this.state.tooltip && labelEl && labelEl.clientWidth < labelEl.scrollWidth) {
+                    this.state.tooltip = this.props.label;
+                }
+            },
+            () => [this.labelRef.el]
+        );
+=======
+        onMounted(() => {
+            const labelEl = this.labelRef.el;
+            if (!this.state.tooltip && labelEl && labelEl.clientWidth < labelEl.scrollWidth) {
+                this.state.tooltip = this.props.label;
+            }
+        });
+>>>>>>> 34b3326cfddcc5c2c2e0b071f78ad7e7ae1d299c
     }
 
     getLevelClass() {
