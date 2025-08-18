@@ -30,7 +30,7 @@ export class ImportRecords extends Component {
         this.action.doAction({
             type: "ir.actions.client",
             tag: "import",
-            params: { currentAction: this.action.currentController.action._originalAction },
+            params: { currentAction: this.action.currentController?.action?._originalAction },
         });
     }
 }

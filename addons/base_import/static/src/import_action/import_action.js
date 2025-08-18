@@ -36,8 +36,8 @@ export class ImportAction extends Component {
 
         this.model = useImportModel({
             env: this.env,
-            action: JSON.parse(this.props.action.params.currentAction || null),
-            context: this.props.action.params.context || {},
+            action: JSON.parse(this.props.action.params?.currentAction || null),
+            context: this.props.action.params?.context || {},
             orm: this.orm,
             actionService: this.actionService,
         });
