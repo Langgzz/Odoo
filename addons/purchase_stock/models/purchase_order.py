@@ -39,7 +39,7 @@ class PurchaseOrder(models.Model):
             Green: On time")
     suggest_estimated_price = fields.Float(compute='_compute_suggest_estimated_price')
 
-    @api.depends_context("suggest_based_on", "suggest_percent", "suggest_number_days", "warehouse_id")
+    @api.depends_context("suggest_based_on", "suggest_percent", "suggest_days", "warehouse_id", "hashable_domain")
     def _compute_suggest_estimated_price(self):
         ctx = self.env.context
         for purchase_order in self:
@@ -48,7 +48,7 @@ class PurchaseOrder(models.Model):
                 "partner_id": purchase_order.partner_id,
                 "params": {'order_id': purchase_order}
             }
-            products = self.env['product.product'].with_context(ctx).browse(ctx.get("suggest_product_ids"))
+            products = self.env['product.product'].with_context(ctx).search(ctx.get('domain', []))
             for product in products.filtered(lambda p: p.suggested_qty > 0):
                 # Get lowest price pricelist for suggested_qty or lowest min_qty pricelist
                 seller = (
@@ -58,40 +58,6 @@ class PurchaseOrder(models.Model):
                 price = seller.price_discounted if seller else product.standard_price
                 estimated_price += price * product.suggested_qty
             purchase_order.suggest_estimated_price = estimated_price
-
-    @api.model
-    def action_purchase_order_suggest(self, domain, suggest_ctx):
-        """ Adds suggested products to PO, removing products with no suggested_qty, and
-        collapsing existing po_lines into at most 1 orderline. Saves suggestion params
-        (eg. number_of_days) to ir_default, as defaults keyed by vendor. """
-        po = self.browse(suggest_ctx.get("order_id"))
-        po.ensure_one()
-        products = self.env['product.product'].with_context(suggest_ctx).search(domain)
-
-        default_vals = {k: suggest_ctx.get("k") for k in ('suggest_number_days', 'suggest_based_on', 'suggest_percent')}
-        po.partner_id._save_suggest_values(default_vals)
-
-        po_lines_commands = []
-        for product in products:
-            suggest_line = self.env['purchase.order.line']._prepare_purchase_order_line(
-                product,
-                product.suggested_qty,
-                product.uom_id,
-                po.company_id,
-                po.partner_id,
-                po
-            )
-            existing_po_lines = po.order_line.filtered(lambda pol: pol.product_id == product)
-            if existing_po_lines:
-                # Collapse into 1 or 0 po line, discarding previous data in favor of suggested qtys
-                to_unlink = existing_po_lines if product.suggested_qty == 0 else existing_po_lines[:-1]
-                po_lines_commands += [Command.unlink(line.id) for line in to_unlink]
-                if product.suggested_qty > 0:
-                    po_lines_commands.append(Command.update(existing_po_lines[-1].id, suggest_line))
-            elif product.suggested_qty > 0:
-                po_lines_commands.append(Command.create(suggest_line))
-
-        po.order_line = po_lines_commands
 
     @api.depends('order_line.move_ids.picking_id')
     def _compute_picking_ids(self):
@@ -174,10 +140,43 @@ class PurchaseOrder(models.Model):
             **super()._get_action_add_from_catalog_extra_context(),
             'warehouse_id': self.picking_type_id.warehouse_id.id if self.picking_type_id else False,
             'vendor_name': self.partner_id.display_name,
-            'vendor_suggest_days': self.partner_id.suggest_number_days,
+            'vendor_suggest_days': self.partner_id.suggest_days,
             'vendor_suggest_based_on': self.partner_id.suggest_based_on,
             'vendo_suggest_percent': self.partner_id.suggest_percent,
         }
+
+    @api.model
+    def action_purchase_order_suggest(self, suggest_ctx):
+        """ Adds suggested products to PO, removing products with no suggested_qty, and
+        collapsing existing po_lines into at most 1 orderline. Saves suggestion params
+        (eg. number_of_days) to ir_default, as defaults keyed by vendor. """
+        po = self.browse(suggest_ctx.get("order_id")).ensure_one()
+        products = self.env['product.product'].with_context(suggest_ctx).search(suggest_ctx.get('domain'))
+
+        default_vals = {k: suggest_ctx.get("k") for k in ('suggest_days', 'suggest_based_on', 'suggest_percent')}
+        po.partner_id._save_suggest_values(default_vals)
+
+        po_lines_commands = []
+        for product in products:
+            suggest_line = self.env['purchase.order.line']._prepare_purchase_order_line(
+                product,
+                product.suggested_qty,
+                product.uom_id,
+                po.company_id,
+                po.partner_id,
+                po
+            )
+            existing_po_lines = po.order_line.filtered(lambda pol: pol.product_id == product)
+            if existing_po_lines:
+                # Collapse into 1 or 0 po line, discarding previous data in favor of suggested qtys
+                to_unlink = existing_po_lines if product.suggested_qty == 0 else existing_po_lines[:-1]
+                po_lines_commands += [Command.unlink(line.id) for line in to_unlink]
+                if product.suggested_qty > 0:
+                    po_lines_commands.append(Command.update(existing_po_lines[-1].id, suggest_line))
+            elif product.suggested_qty > 0:
+                po_lines_commands.append(Command.create(suggest_line))
+
+        po.order_line = po_lines_commands
 
     def button_approve(self, force=False):
         result = super(PurchaseOrder, self).button_approve(force=force)
@@ -440,7 +439,7 @@ class PurchaseOrder(models.Model):
         """ Add suggest_ctx to env in order to trigger product.product suggest compute fields"""
         if kwargs.get('suggest_based_on'):
             suggest_keys = ('suggest_based_on', 'monthly_demand_start', 'monthly_demand_end',
-                            'suggest_percent', 'warehouse_id', 'suggest_number_days')
+                            'suggest_percent', 'warehouse_id', 'suggest_days')
             suggest_ctx = {k: v for k, v in kwargs.items() if k in suggest_keys}
             return super(PurchaseOrder, self.with_context(suggest_ctx))._get_product_catalog_order_line_info(
                 product_ids, child_field=child_field, **kwargs

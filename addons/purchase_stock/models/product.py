@@ -29,7 +29,7 @@ class ProductProduct(models.Model):
     suggested_qty = fields.Integer(compute="_compute_suggested_quantity")
 
     @api.depends("qty_available", "virtual_available", "incoming_qty", "monthly_demand")
-    @api.depends_context("suggest_based_on", "suggest_number_days", "suggest_percent", "warehouse_id")
+    @api.depends_context("suggest_based_on", "suggest_days", "suggest_percent", "warehouse_id")
     def _compute_suggested_quantity(self):
         """ IMPROVE: computes too many time for one suggestion """
         ctx = self.env.context
@@ -40,19 +40,19 @@ class ProductProduct(models.Model):
             elif ctx.get("suggest_based_on") == "actual_demand":
                 qty = - ceil(product.virtual_available * ctx.get("suggest_percent", 0) / 100)
             else:
-                monthly_ratio = ctx.get("suggest_number_days", 0) / (365.25 / 12)  # eg. 7 days / (365.25 days/yr / 12 mth/yr) = 0.23 months
+                monthly_ratio = ctx.get("suggest_days", 0) / (365.25 / 12)  # eg. 7 days / (365.25 days/yr / 12 mth/yr) = 0.23 months
                 qty = ceil(product.monthly_demand * monthly_ratio * ctx.get("suggest_percent", 0) / 100)
                 qty -= max(product.qty_available, 0) + max(product.incoming_qty, 0)
             product.suggested_qty = max(qty, 0)
 
-    @api.depends_context('suggest_number_days', 'suggest_based_on', 'warehouse_id')
+    @api.depends_context('suggest_days', 'suggest_based_on', 'warehouse_id')
     def _compute_quantities(self):
         return super()._compute_quantities()
 
     def _compute_quantities_dict(self, lot_id, owner_id, package_id, from_date=False, to_date=False):
-        if self.env.context.get("suggest_based_on") and "suggest_days" in self.env.context:
-            # Override to compute actual demand suggestion and update forecast on Kanban card
-            to_date = fields.Datetime.now() + relativedelta(days=self.env.context.get("suggest_days"))
+        ctx = self.env.context
+        if ctx.get("suggest_based_on") and "suggest_days" in ctx:
+            to_date = fields.Datetime.now() + relativedelta(days=ctx.get("suggest_days"))
         return super()._compute_quantities_dict(
             lot_id=lot_id,
             owner_id=owner_id,
