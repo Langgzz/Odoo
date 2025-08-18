@@ -325,6 +325,7 @@ export class FormController extends Component {
     async onWillSaveRecord() {}
 
     async onSaveError(error, { discard }) {
+        this.allowLeavingWithoutSaving = true;
         const proceed = await new Promise((resolve) => {
             this.model.dialog.add(FormErrorDialog, {
                 message: error.data.message,
@@ -335,6 +336,8 @@ export class FormController extends Component {
                 },
                 onStayHere: () => resolve(false),
             });
+        }).finally(() => {
+            this.allowLeavingWithoutSaving = false;
         });
         return proceed;
     }
@@ -356,7 +359,7 @@ export class FormController extends Component {
     }
 
     async beforeLeave() {
-        if (this.model.root.dirty) {
+        if (this.model.root.dirty && !this.allowLeavingWithoutSaving) {
             return this.model.root.save({
                 reload: false,
                 onError: this.onSaveError.bind(this),
@@ -543,6 +546,9 @@ export class FormController extends Component {
     }
 
     saveButtonClicked(params = {}) {
+        if (!("onError" in params)) {
+            params.onError = this.onSaveError.bind(this);
+        }
         return executeButtonCallback(this.ui.activeElement, () => this.save(params));
     }
 
