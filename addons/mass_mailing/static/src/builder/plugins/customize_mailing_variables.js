@@ -74,7 +74,7 @@ export const CUSTOMIZE_MAILING_VARIABLES = Object.assign(
     generateSimpleMailingVariables("text", [`.${BASE_CONTAINER_CLASS}`, "p", "li"], textProperties),
     generateSimpleMailingVariables(
         "link",
-        ["a:not(.btn):not(:has(> .fa))", "a.btn.btn-link"],
+        ["a:not(.btn):not(:has(.fa, img))", "a.btn.btn-link"],
         textProperties
     ),
     generateSimpleMailingVariables(
@@ -149,7 +149,7 @@ export const CUSTOMIZE_MAILING_VARIABLES_DEFAULTS = {
         color: "rgb(0, 0, 0)",
     },
     "--text-font-size": {
-        "font-size": "12px",
+        "font-size": "16px",
     },
     "--text-font-weight": {
         "font-weight": "400",

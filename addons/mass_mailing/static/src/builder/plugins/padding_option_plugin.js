@@ -3,10 +3,10 @@ import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
 import { withSequence } from "@html_editor/utils/resource";
 
-class HorizontalPaddingOptionPlugin extends Plugin {
+class PaddingOptionPlugin extends Plugin {
     static id = "horizontalPaddingOption";
     selector =
-        "[class*='col-md-'], .s_discount2, .s_text_block, .s_media_list, .s_picture, .s_rating, .s_title";
+        "[class*='col-md-'], .s_discount2, .s_text_block, .s_media_list, .s_picture, .s_rating, .s_title, .o_mail_block_footer_social, .s_header_logo, .s_header_social";
     resources = {
         mark_color_level_selector_params: [{ selector: this.selector }],
         builder_options: [
@@ -15,11 +15,14 @@ class HorizontalPaddingOptionPlugin extends Plugin {
                 selector: this.selector,
                 exclude: ".s_col_no_resize.row > div, .s_col_no_resize",
             }),
+            withSequence(after(VERTICAL_ALIGNMENT), {
+                template: "mass_mailing.VerticalPaddingOption",
+                selector: ".o_mail_block_footer_social, .s_header_logo, .s_header_social",
+                exclude: ".s_col_no_resize.row > div, .s_col_no_resize",
+            }),
         ],
     };
 }
 // TODO: as in master, the position of a background image does not work
 // correctly.
-registry
-    .category("mass_mailing-plugins")
-    .add(HorizontalPaddingOptionPlugin.id, HorizontalPaddingOptionPlugin);
+registry.category("mass_mailing-plugins").add(PaddingOptionPlugin.id, PaddingOptionPlugin);

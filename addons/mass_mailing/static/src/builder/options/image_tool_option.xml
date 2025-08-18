@@ -17,7 +17,15 @@
         </xpath>
         <xpath expr="//ImageTransformOption" position="replace"/>
     </t>
-    <t t-name="mass_mailing.FaSizeOption">
+    <t t-name="mass_mailing.FontAwesomeOption">
+        <BuilderRow label.translate="Color">
+            <BuilderColorPicker styleAction="'color'" enabledTabs="['custom', 'solid']"/>
+        </BuilderRow>
+
+        <BuilderRow label.translate="Background Color">
+            <BuilderColorPicker styleAction="'background-color'" enabledTabs="['custom', 'solid']"/>
+        </BuilderRow>
+
         <BuilderRow label.translate="Size">
             <BuilderButtonGroup>
                 <BuilderButton classAction="''" title.translate="Default">1X</BuilderButton>

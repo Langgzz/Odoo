@@ -31,7 +31,7 @@ class ImageToolOptionPlugin extends Plugin {
         ],
         builder_options: [
             withSequence(IMAGE_TOOL, {
-                template: "mass_mailing.FaSizeOption",
+                template: "mass_mailing.FontAwesomeOption",
                 selector: "span.fa, i.fa",
             }),
         ],

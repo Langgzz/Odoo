@@ -1472,7 +1472,7 @@
                 --h3-color: rgb(20, 102, 184);
 
                 --text-color: rgb(91, 119, 143);
-                --text-font-size: 14px;
+                --text-font-size: 16px;
 
                 --link-color: rgb(20, 102, 184);
 

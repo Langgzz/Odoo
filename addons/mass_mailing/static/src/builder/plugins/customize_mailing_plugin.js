@@ -4,6 +4,7 @@ import { registry } from "@web/core/registry";
 import { memoize } from "@web/core/utils/functions";
 import { CUSTOMIZE_MAILING_VARIABLES } from "@mass_mailing/builder/plugins/customize_mailing_variables";
 import { CUSTOMIZE_MAILING_VARIABLES_DEFAULTS } from "./customize_mailing_variables";
+import { RE_COMMAS_OUTSIDE_PARENTHESES } from "@mail/views/web/fields/html_mail_field/convert_inline";
 
 const RE_SELECTOR_ENDS_WITH_GT_STAR = />\s*\*\s*$/;
 export const PRIORITY_STYLES = {
@@ -113,7 +114,13 @@ export class CustomizeMailingPlugin extends Plugin {
         const cssRules = this.styleSheet.cssRules;
         const newStyleSheet = new contentDocument.defaultView.CSSStyleSheet();
         for (const cssRule of cssRules) {
-            const previewRule = cssRule.cssText.replace(this.cssPrefix, ".o_add_snippets_preview");
+            let previewRule = cssRule.cssText.replace(this.cssPrefix, ".o_add_snippets_preview");
+            if (previewRule.includes("> [data-snippet]")) {
+                previewRule = previewRule.replace(
+                    "> [data-snippet]",
+                    ".o_snippet_preview_wrap > [data-snippet]"
+                );
+            }
             newStyleSheet.insertRule(previewRule);
         }
         return newStyleSheet;
@@ -151,7 +158,7 @@ export class CustomizeMailingPlugin extends Plugin {
     parseDesignElement(styleEl) {
         const rules = [...styleEl.sheet.cssRules];
         for (const rule of rules) {
-            for (const selector of rule.selectorText.split(",")) {
+            for (const selector of rule.selectorText.split(RE_COMMAS_OUTSIDE_PARENTHESES)) {
                 for (const style of rule.style) {
                     let selectors = [selector];
                     if (style === "font-family") {
