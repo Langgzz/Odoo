@@ -60,8 +60,9 @@ $o-discuss-talkingColor: lighten($success, 10%);
     border-radius: o-rounded-bubble();
     box-shadow: $box-shadow-sm;
 
-    .o-discuss-Call & {
+    &.o-simulateDarkTheme {
         background-color: $gray-800;
+        border-color: $gray-700 !important;
     }
 
     .o_bottom_sheet_sheet:has(&) {
