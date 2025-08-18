@@ -323,7 +323,9 @@ export class ListRenderer extends Component {
         return !!(
             this.displayOptionalFields ||
             this.activeActions.onDelete ||
-            this.hasOptionalOpenFormViewColumn
+            this.hasOptionalOpenFormViewColumn ||
+            (this.props.archInfo.defaultGroupBy &&
+                this.props.list.groupByField?.name === this.props.archInfo.defaultGroupBy[0])
         );
     }
 
@@ -1099,7 +1101,13 @@ export class ListRenderer extends Component {
         if (this.hasOpenFormViewColumn) {
             colspan++;
         }
-        return colspan;
+        return (
+            colspan -
+            +(
+                this.props.archInfo.defaultGroupBy &&
+                this.props.list.groupByField?.name === this.props.archInfo.defaultGroupBy?.[0]
+            )
+        );
     }
 
     getGroupPagerProps(group) {
@@ -1922,7 +1930,11 @@ export class ListRenderer extends Component {
      * @param {Group} group
      */
     showGroupConfigMenu(group) {
-        return group.value && ["many2one", "many2many"].includes(group.groupByField.type);
+        return (
+            this.props.list.groupByField?.name === this.props.archInfo.defaultGroupBy?.[0] &&
+            group.value &&
+            ["many2one", "many2many"].includes(group.groupByField.type)
+        );
     }
 
     /**
@@ -1936,7 +1948,9 @@ export class ListRenderer extends Component {
             return false;
         }
         const focusableEls = getTabableElements(cell).filter(
-            (el) => el === document.activeElement || ["INPUT", "BUTTON", "TEXTAREA"].includes(el.tagName)
+            (el) =>
+                el === document.activeElement ||
+                ["INPUT", "BUTTON", "TEXTAREA"].includes(el.tagName)
         );
         const index = focusableEls.indexOf(document.activeElement);
         return (

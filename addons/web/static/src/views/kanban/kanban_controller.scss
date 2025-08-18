@@ -217,8 +217,11 @@
 
     // Kanban Grouped Layout - Column default
     .o_kanban_group {
+        .o_kanban_fold {
+            visibility: hidden;
+        }
         .o_kanban_header > .o_kanban_header_title {
-            &:hover .o_group_config {
+            &:hover .o_group_config, &:hover .o_kanban_fold {
                 visibility: visible;
             }
         }

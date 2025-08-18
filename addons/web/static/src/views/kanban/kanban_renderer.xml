@@ -20,6 +20,7 @@
                             activeActions="props.archInfo.activeActions"
                             canQuickCreate="props.canQuickCreate"
                             deleteGroup="(group) => this.deleteGroup(group)"
+                            defaultGroupBy="props.archInfo.defaultGroupBy"
                             dialogClose="dialogClose"
                             group="group"
                             list="props.list"
