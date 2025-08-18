@@ -10,6 +10,7 @@ export class ProductComparisonBottomBar extends Component {
     static components = { ProductRow };
     static props = {
         bus: Object,
+        clearAllProducts: Function,
     };
 
     setup() {
@@ -44,15 +45,6 @@ export class ProductComparisonBottomBar extends Component {
     }
 
     /**
-     * Clear all products from the comparison.
-     */
-    clearAllProducts() {
-        const productIds = comparisonUtils.getComparisonProductIds();
-        comparisonUtils.clearComparisonProducts(this.props.bus);
-        comparisonUtils.updateDisabledProducts(productIds);
-    }
-
-    /**
      * Detect if the current page uses a full-width layout.
      */
     get isFullwidth() {
@@ -76,13 +68,4 @@ export class ProductComparisonBottomBar extends Component {
     get productCount() {
         return this.state.products.size;
     }
-
-    /**
-     * Check if we're currently on the comparison page.
-     * @return {boolean} True if on comparison page.
-     */
-    get isOnComparisonPage() {
-        return window.location.pathname.includes('/shop/compare');
-    }
-
 }

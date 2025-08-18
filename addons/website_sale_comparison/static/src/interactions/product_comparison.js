@@ -23,13 +23,18 @@ export class ProductComparison extends Interaction {
 
     setup() {
         this.bus = new EventBus();
-        this.mountComponent(
-            document.querySelector('main'),
-            ProductComparisonBottomBar,
-            {
-                bus: this.bus,
-            },
-        );
+        // Avoid mounting the ProductComparisonBottomBar if on the comparison page
+        if (!window.location.pathname.includes('/shop/compare')) {
+            this.mountComponent(
+                document.querySelector('main'),
+                ProductComparisonBottomBar,
+                {
+                    bus: this.bus,
+                    clearAllProducts: this.clearAllProducts.bind(this),
+                },
+            );
+        }
+
         this.position = 0;
 
         // Mini sticky comparison elements

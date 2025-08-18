@@ -3,7 +3,7 @@
     <t t-name="website_sale_comparison.ProductComparisonBottomBar">
         <div class="align-items-end bottom-0 d-flex end-0 justify-content-end o_not_editable p-0 position-absolute top-0 start-0 pe-none">
             <div
-                t-if="state.products.size and !isOnComparisonPage"
+                t-if="state.products.size"
                 class="o_wsale_comparison_bottom_bar sticky-bottom flex-shrink-0 w-100 bg-body shadow-lg pe-auto"
                 name="comparison_bottom_bar"
             >
@@ -47,7 +47,7 @@
                             <span t-if="productCount" t-out="productCount" class="badge text-bg-primary ms-2"/>
                         </a>
                         <button
-                            t-on-click="clearAllProducts"
+                            t-on-click="props.clearAllProducts"
                             class="btn btn-light"
                             aria-label="Remove all products from comparison"
                         >
@@ -97,7 +97,7 @@
                                 <span t-if="productCount" t-out="productCount" class="badge text-bg-primary ms-2"/>
                             </a>
                             <button
-                                t-on-click="clearAllProducts"
+                                t-on-click="props.clearAllProducts"
                                 class="btn btn-light"
                                 title="Remove all products from comparison"
                             >
