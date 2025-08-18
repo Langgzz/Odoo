@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from datetime import datetime
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
@@ -24,7 +25,7 @@ class ProductTemplate(models.Model):
 class ProductProduct(models.Model):
     _inherit = 'product.product'
 
-    purchase_order_line_ids = fields.One2many('purchase.order.line', 'product_id', string="PO Lines") # used to compute quantities
+    purchase_order_line_ids = fields.One2many('purchase.order.line', 'product_id', string="PO Lines")  # used to compute quantities
     monthly_demand = fields.Float(compute='_compute_monthly_demand')
     suggested_qty = fields.Integer(compute="_compute_suggested_quantity")
 
@@ -61,11 +62,13 @@ class ProductProduct(models.Model):
             to_date=to_date,
         )
 
-    @api.depends_context('monthly_demand_start', 'monthly_demand_end', 'warehouse_id', 'suggest_based_on')
+    @api.depends_context('suggest_days', 'suggest_based_on', 'warehouse_id',)
     def _compute_monthly_demand(self):
-        start_date = self.env.context.get('monthly_demand_start', fields.Datetime.now() - relativedelta(months=1))
-        limit_date = self.env.context.get('monthly_demand_end', fields.Datetime.now())
+        based_on = self.env.context.get("suggest_based_on", "one_month")
+        number_of_days = self.env.context.get("suggest_days")
         warehouse_id = self.env.context.get('warehouse_id')
+        start_date, limit_date = self._get_monthly_demand_range(based_on, number_of_days)
+
         move_domain = Domain([
             ('product_id', 'in', self.ids),
             ('state', 'in', ['assigned', 'confirmed', 'partially_available', 'done']),
@@ -84,16 +87,42 @@ class ProductProduct(models.Model):
         move_qty_by_products = self.env['stock.move']._read_group(move_domain, ['product_id'], ['product_qty:sum'])
         qty_by_product = {product.id: qty for product, qty in move_qty_by_products}
 
-        based_on = self.env.context.get("suggest_based_on", "this_month")
         factor = 1
         if based_on == "one_year":
             factor = 12
         elif based_on == "three_months" or based_on == "last_year_quarter":
             factor = 3
         elif based_on == "one_week":
-            factor = 7 / (365.25 / 12) # 7 days / (365.25 days/yr / 12 mth/yr) = 0.23 months
+            factor = 7 / (365.25 / 12)  # 7 days / (365.25 days/yr / 12 mth/yr) = 0.23 months
         for product in self:
             product.monthly_demand = qty_by_product.get(product.id, 0) / factor
+
+    def _get_monthly_demand_range(self, based_on, number_of_days):
+        start_date = datetime.now()
+        limit_date = datetime.now()
+        if based_on == 'one_week':
+            start_date = start_date - relativedelta(weeks=1)
+        elif based_on == 'one_month' or based_on == 'actual_demand' or not based_on:  # TODO clarify
+            start_date = start_date - relativedelta(months=1)
+        elif based_on == 'three_months':
+            start_date = start_date - relativedelta(months=3)
+        elif based_on == 'one_year':
+            start_date = start_date - relativedelta(years=1)
+        else:  # Relative period of time.
+            today = datetime.now()
+            start_date = datetime(year=today.year - 1, month=today.month, day=1)
+
+            if based_on == 'last_year_m_plus_1':
+                start_date += relativedelta(months=1)
+            elif based_on == 'last_year_m_plus_2':
+                start_date += relativedelta(months=2)
+
+            if based_on == 'last_year_quarter':
+                limit_date = start_date + relativedelta(months=3)
+            else:
+                limit_date = start_date + relativedelta(months=1)
+
+        return start_date, limit_date
 
     @api.model
     def _get_monthly_demand_moves_location_domain(self):

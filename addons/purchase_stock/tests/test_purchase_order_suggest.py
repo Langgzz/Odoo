@@ -27,52 +27,13 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
             'product_id': cls.product_1.id,
         }])
 
-    # TO IMPROVE: Move logic from JS kanban controller to python to avoid duplication below
-    def _get_suggested_products_context(self, based_on, number_of_days):
-        if based_on == 'actual_demand':
-            return {}
-
-        start_date = datetime.now()
-        limit_date = datetime.now()
-        if based_on == 'one_week':
-            start_date = start_date - relativedelta(weeks=1)
-        elif based_on == 'one_month':
-            start_date = start_date - relativedelta(months=1)
-        elif based_on == 'three_months':
-            start_date = start_date - relativedelta(months=3)
-        elif based_on == 'one_year':
-            start_date = start_date - relativedelta(years=1)
-        else:  # Relative period of time.
-            today = datetime.now()
-            start_date = datetime(year=today.year - 1, month=today.month, day=1)
-
-            if based_on == 'last_year_m_plus_1':
-                start_date += relativedelta(months=1)
-            elif based_on == 'last_year_m_plus_2':
-                start_date += relativedelta(months=2)
-
-            if based_on == 'last_year_quarter':
-                limit_date = start_date + relativedelta(months=3)
-            else:
-                limit_date = start_date + relativedelta(months=1)
-
-        context = {
-            'monthly_demand_start': start_date,
-            'monthly_demand_end': limit_date,
-        }
-        return context
-
     def assertEstimatedPrice(self, po, price, based_on='one_month', days=30, factor=100, warehouse=False, domain=[]):
         """ This helper method does an assert for the `purchase.order.suggest` wizard
         estimated price for the given parameters (use the default values if not set).
         Note that the wizard fields are updated each time this method is called."""
-        warehouse_id = self.picking_type_out.default_location_src_id.warehouse_id.id  # Same default as delivery
-        if warehouse:
-            warehouse_id = warehouse.id
-
-        product_context = self._get_suggested_products_context(based_on, days)
+        base_warehouse = self.picking_type_out.default_location_src_id.warehouse_id
+        warehouse_id = (warehouse or base_warehouse).id
         suggest_context = {
-            **product_context,
             "domain": domain,
             "warehouse_id": warehouse_id,
             "suggest_based_on": based_on,
@@ -83,14 +44,9 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
         self.assertEqual(po_id.suggest_estimated_price, price)
 
     def actionAddAll(self, po, based_on='one_month', days=30, factor=100, warehouse=False):
-        product_context = self._get_suggested_products_context(based_on, days)
-
-        warehouse_id = self.picking_type_out.default_location_src_id.warehouse_id.id  # Same default as delivery
-        if warehouse:
-            warehouse_id = warehouse.id
-
+        base_warehouse = self.picking_type_out.default_location_src_id.warehouse_id
+        warehouse_id = (warehouse or base_warehouse).id
         suggest_context = {
-            **product_context,
             "order_id": po.id,
             "domain": [],
             "warehouse_id": warehouse_id,
@@ -175,56 +131,32 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
         self.assertEqual(product_2.monthly_demand, 10)
         self.assertEqual(product_3.monthly_demand, 10)
         # Check for last week.
-        one_week_ago = today - relativedelta(weeks=1)
-        context = {
-            'monthly_demand_start': one_week_ago,
-            'monthly_demand_end': today,
-        }
+        context = {'suggest_based_on': "one_week"}
         self.assertEqual(self.product_1.with_context(context).monthly_demand, 0)
-        self.assertEqual(product_2.with_context(context).monthly_demand, 5)
+        self.assertAlmostEqual(product_2.with_context(context).monthly_demand, 5 * (365.25 / 12) / 7, places=6)
         self.assertEqual(product_3.with_context(context).monthly_demand, 0)
         # Check for last three months.
-        three_months_ago = today - relativedelta(months=3)
-        context = {
-            'monthly_demand_start': three_months_ago,
-            'monthly_demand_end': today,
-        }
-        self.assertEqual(self.product_1.with_context(context).monthly_demand, 25)
-        self.assertEqual(product_2.with_context(context).monthly_demand, 10)
-        self.assertEqual(product_3.with_context(context).monthly_demand, 20)
+        context = {'suggest_based_on': "three_months"}
+        self.assertAlmostEqual(self.product_1.with_context(context).monthly_demand, 25 / 3, places=6)
+        self.assertAlmostEqual(product_2.with_context(context).monthly_demand, 10 / 3, places=6)
+        self.assertAlmostEqual(product_3.with_context(context).monthly_demand, 20 / 3, places=6)
         # Check for last year months.
-        one_year_ago = today - relativedelta(years=1)
-        context = {
-            'monthly_demand_start': one_year_ago,
-            'monthly_demand_end': today,
-        }
-        self.assertEqual(self.product_1.with_context(context).monthly_demand, 42)
-        self.assertEqual(product_2.with_context(context).monthly_demand, 15)
-        self.assertEqual(product_3.with_context(context).monthly_demand, 20)
-        # Check for January 2020.
-        last_january = datetime(year=today.year - 1, month=today.month, day=1)
-        context = {
-            'monthly_demand_start': last_january,
-            'monthly_demand_end': last_january + relativedelta(months=1),
-        }
+        context = {'suggest_based_on': "one_year"}
+        self.assertAlmostEqual(self.product_1.with_context(context).monthly_demand, 42 / 12, places=6)
+        self.assertAlmostEqual(product_2.with_context(context).monthly_demand, 15 / 12, places=6)
+        self.assertAlmostEqual(product_3.with_context(context).monthly_demand, 20 / 12, places=6)
+        # Check for January 2020.last_year
+        context = {'suggest_based_on': "last_year"}
         self.assertEqual(self.product_1.with_context(context).monthly_demand, 12)
         self.assertEqual(product_2.with_context(context).monthly_demand, 0)
         self.assertEqual(product_3.with_context(context).monthly_demand, 0)
         # Check for February 2020.
-        last_february = datetime(year=today.year - 1, month=today.month, day=1) + relativedelta(months=1)
-        context = {
-            'monthly_demand_start': last_february,
-            'monthly_demand_end': last_february + relativedelta(months=1),
-        }
+        context = {'suggest_based_on': "last_year_m_plus_1"}
         self.assertEqual(self.product_1.with_context(context).monthly_demand, 0)
         self.assertEqual(product_2.with_context(context).monthly_demand, 0)
         self.assertEqual(product_3.with_context(context).monthly_demand, 0)
         # Check for March 2020.
-        last_march = datetime(year=today.year - 1, month=today.month, day=1) + relativedelta(months=2)
-        context = {
-            'monthly_demand_start': last_march,
-            'monthly_demand_end': last_march + relativedelta(months=1),
-        }
+        context = {'suggest_based_on': "last_year_m_plus_2"}
         self.assertEqual(self.product_1.with_context(context).monthly_demand, 5)
         self.assertEqual(product_2.with_context(context).monthly_demand, 5)
         self.assertEqual(product_3.with_context(context).monthly_demand, 0)
@@ -409,47 +341,17 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
         # Check product demand quantity.
         # With no dates given in the context, the monthly demand should take only last month.
         self.assertEqual(consu.monthly_demand, 20)
-        # Check for last week.
-        one_week_ago = today - relativedelta(weeks=1)
-        context = {
-            'monthly_demand_start': one_week_ago,
-            'monthly_demand_end': today,
-        }
+        context = {'suggest_based_on': "one_week"}  # Check for last week.
         self.assertEqual(consu.with_context(context).monthly_demand, 0)
-        # Check for last three months.
-        three_months_ago = today - relativedelta(months=3)
-        context = {
-            'monthly_demand_start': three_months_ago,
-            'monthly_demand_end': today,
-        }
-        self.assertEqual(consu.with_context(context).monthly_demand, 25)
-        # Check for last year months.
-        one_year_ago = today - relativedelta(years=1)
-        context = {
-            'monthly_demand_start': one_year_ago,
-            'monthly_demand_end': today,
-        }
-        self.assertEqual(consu.with_context(context).monthly_demand, 42)
-        # Check for January 2020.
-        last_january = datetime(year=today.year - 1, month=today.month, day=1)
-        context = {
-            'monthly_demand_start': last_january,
-            'monthly_demand_end': last_january + relativedelta(months=1),
-        }
+        context = {'suggest_based_on': "three_months"}  # Check for last three months.
+        self.assertAlmostEqual(consu.with_context(context).monthly_demand, 25 / 3, places=6)
+        context = {'suggest_based_on': "one_year"}  # Check for last year months.
+        self.assertAlmostEqual(consu.with_context(context).monthly_demand, 42 / 12, places=6)
+        context = {'suggest_based_on': "last_year"}  # Check for January 2020.
         self.assertEqual(consu.with_context(context).monthly_demand, 12)
-        # Check for February 2020.
-        last_february = datetime(year=today.year - 1, month=today.month, day=1) + relativedelta(months=1)
-        context = {
-            'monthly_demand_start': last_february,
-            'monthly_demand_end': last_february + relativedelta(months=1),
-        }
+        context = {'suggest_based_on': "last_year_m_plus_1"}  # Check for February 2020.
         self.assertEqual(consu.with_context(context).monthly_demand, 0)
-        # Check for March 2020.
-        last_march = datetime(year=today.year - 1, month=today.month, day=1) + relativedelta(months=2)
-        context = {
-            'monthly_demand_start': last_march,
-            'monthly_demand_end': last_march + relativedelta(months=1),
-        }
+        context = {'suggest_based_on': "last_year_m_plus_2"}  # Check for March 2020.
         self.assertEqual(consu.with_context(context).monthly_demand, 5)
 
         # Create a new PO for the vendor then check suggest wizard estimed price.
@@ -701,6 +603,7 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
             'price': 20,
             'product_id': suggest_test.id,
         }])
+
         # Create and confirm a move yesterday (used to check monthly_demand/suggest)
         self.env['stock.quant']._update_available_quantity(suggest_test, self.stock_location, 24)
         self._create_and_process_delivery_at_date(
@@ -716,6 +619,7 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
         self._create_and_process_delivery_at_date(
             [(suggest_test, 100)], date=fields.Datetime.now() + relativedelta(days=20), to_validate=False
         )
+
         self.start_tour('/odoo/purchase', "test_purchase_catalog_suggest_search", login='admin')
         self.start_tour('/odoo/purchase', "test_purchase_catalog_suggest_record", login='admin')
         self.start_tour('/odoo/purchase', "test_purchase_catalog_suggest_filter_and_actions", login='admin')

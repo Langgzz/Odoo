@@ -32,9 +32,9 @@ export class PurchaseSuggestCatalogSearchPanel extends ProductCatalogSearchPanel
     }
     onDaysInput(ev) {
         const value = parseInt(ev.target.value, 10) || 0;
-        const normalized_val = value > 0 ? (value < 999 ? value : 999) : 0; // 999 because input is 3 digits wide
-        this.suggest.numberOfDays = normalized_val;
-        ev.target.value = normalized_val;
+        const bounded_val = value > 0 ? (value < 999 ? value : 999) : 0; // 999 because input is 3 digits wide
+        this.suggest.numberOfDays = bounded_val;
+        ev.target.value = bounded_val;
     }
     onPercentFactorInput(ev) {
         const value = parseInt(ev.target.value, 10) || 0;

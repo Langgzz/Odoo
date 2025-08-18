@@ -8,7 +8,6 @@ import {
     checkKanbanRecordHighlight,
 } from "./tour_helper";
 import { selectPOVendor, selectPOWarehouse } from "@purchase/../tests/tours/tour_helper";
-import { freezeDateTime } from "@stock/../tests/tours/tour_helper";
 
 /**
  * Checks that the Suggest UI in the search panel works well
@@ -16,7 +15,6 @@ import { freezeDateTime } from "@stock/../tests/tours/tour_helper";
  */
 registry.category("web_tour.tours").add("test_purchase_catalog_suggest_search", {
     steps: () => [
-        ...freezeDateTime("2021-01-14 09:12:15"), // Same date as python @freeze decorator
         { trigger: ".o_purchase_order" },
         {
             content: "Create a New PO",
@@ -157,7 +155,6 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_search", 
  */
 registry.category("web_tour.tours").add("test_purchase_catalog_suggest_record", {
     steps: () => [
-        ...freezeDateTime("2021-01-14 09:12:15"),
         { trigger: ".o_purchase_order" },
         {
             content: "Create a New PO",
@@ -239,7 +236,6 @@ registry.category("web_tour.tours").add("test_purchase_catalog_suggest_record", 
  */
 registry.category("web_tour.tours").add("test_purchase_catalog_suggest_filter_and_actions", {
     steps: () => [
-        ...freezeDateTime("2021-01-14 09:12:15"),
         { trigger: ".o_purchase_order" },
         {
             content: "Create a New PO",

@@ -3,13 +3,6 @@ import { onWillStart, useState, useSubEnv, useEffect } from "@odoo/owl";
 import { useDebounced } from "@web/core/utils/timing";
 import { useBus } from "@web/core/utils/hooks";
 
-const { DateTime } = luxon; // Using luxon to freeze DT on client during tours
-
-/* Transform client DT (which includes tz) to server format */
-function toServerDt(dt) {
-    return dt.toUTC().toFormat("yyyy-LL-dd HH:mm:ss");
-}
-
 /* Controller reacts to most UI events on product catalog view (eg. next page, filters, suggestion changes),
  * pass suggestion inputs to backend through context, and reorders kanban records based on backend computations.
  * Eg. Toggle suggest OFF -> loose suggest ctx -> product.suggested_qty set to 0 -> re-render normal catalog
@@ -130,7 +123,7 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
     }
 
     /**
-     * Packs the suggest parameters and date ranges in a object to pass to backend
+     * Packs the suggest parameters in a object to pass to backend
      * (product & purchase_order models). Returns base context if suggest is OFF.
      * @returns {Object} base context or base + suggest context
      */
@@ -139,40 +132,15 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
         if (this.state.suggestToggle.isOn === false) {
             return ctx; // removes suggest context
         }
-        if (this.state.basedOn !== "actual_demand") {
-            [ctx["monthly_demand_start"], ctx["monthly_demand_end"]] = this._getPeriodOfTime();
-        }
         return {
             ...ctx,
             domain: this.model.config.domain,
-            hashable_domain: JSON.stringify(this.model.config.domainain),
+            hashable_domain: JSON.stringify(this.model.config.domainain), // To trigger api.depends
             warehouse_id: this.props.context.warehouse_id,
             suggest_based_on: this.state.basedOn,
             suggest_days: this.state.numberOfDays,
             suggest_percent: this.state.percentFactor,
         };
-    }
-
-    /**  Computes start and end datetime for the selected based_on option */
-    _getPeriodOfTime() {
-        const now = DateTime.now();
-        const basedOn = this.state.basedOn;
-        const toNowOptions = {
-            one_week: { weeks: 1 },
-            one_month: { months: 1 },
-            three_months: { months: 3 },
-            one_year: { years: 1 },
-        };
-        if (basedOn in toNowOptions) {
-            const start = now.minus(toNowOptions[basedOn]);
-            return [toServerDt(start), toServerDt(now)];
-        }
-        const spanMonths = basedOn === "last_year_quarter" ? 3 : 1;
-        const offsetMonths =
-            basedOn === "last_year_m_plus_1" ? 1 : basedOn === "last_year_m_plus_2" ? 2 : 0;
-        const start = now.minus({ years: 1 }).startOf("month").plus({ months: offsetMonths });
-        const end = start.plus({ months: spanMonths });
-        return [toServerDt(start), toServerDt(end)];
     }
 
     /** Loads a globally set toggle state from local storage, defaults to isOn = true */
