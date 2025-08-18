@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="website_sale_comparison.ProductRow">
         <div
-            class="d-flex align-items-start gap-2 flex-grow-1"
+            class="d-flex align-items-start gap-2 flex-grow-1 text-truncate"
             name="product_comparison_popover_row"
         >
             <a t-att-href="props.website_url" class="d-flex gap-2 flex-grow-1 text-truncate text-decoration-none">

@@ -16,9 +16,7 @@ export class ProductComparisonBottomBar extends Component {
     setup() {
         super.setup();
         this.formatCurrency = formatCurrency;
-        this.state = useState({
-            products: new Map(),
-        });
+        this.state = useState({ products: new Map() });
         useBus(this.props.bus, comparisonUtils.COMPARISON_EVENT.type, (_) => this._loadProducts());
         onWillStart(this._loadProducts);
     }
@@ -42,13 +40,6 @@ export class ProductComparisonBottomBar extends Component {
         if (productIds.length > productData.length) {
             comparisonUtils.setComparisonProductIds(this.state.products.keys(), this.props.bus);
         }
-    }
-
-    /**
-     * Detect if the current page uses a full-width layout.
-     */
-    get isFullwidth() {
-        return document.querySelector('.oe_website_sale')?.classList.contains('container-fluid');
     }
 
     /**
