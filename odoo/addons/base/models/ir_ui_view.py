@@ -455,8 +455,12 @@ actual arch.
 
                     # During an upgrade, we can only use the views that have been
                     # fully upgraded already.
-                    if self.pool._init:
-                        sibling_primary_views = sibling_primary_views._filter_loaded_views(set(sibling_primary_views.ids))
+                    if self.pool._init and sibling_primary_views:
+                        check_view_ids = self.env.context.get('check_view_ids', [])
+                        loaded_modules = tuple(self.pool._init_modules) + (self.env.context.get('install_module'),)
+                        query = sibling_primary_views._get_filter_xmlid_query()
+                        sql = SQL(query, res_ids=tuple(sibling_primary_views.ids), modules=loaded_modules)
+                        sibling_primary_views = self.browse({id_ for id_, in self.env.execute_query(sql)} | set(check_view_ids))
 
                     # Check if we know how to apply inheritances
                     sibling_primary_views._get_combined_archs()
