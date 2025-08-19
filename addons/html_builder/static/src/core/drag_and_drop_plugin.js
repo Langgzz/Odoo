@@ -123,6 +123,7 @@ export class DragAndDropPlugin extends Plugin {
             cursor: "move",
             elements: elementsSelector,
             scrollingElement,
+            hasExternalScroll: () => !this.document.contains(scrollingElement()),
             handle: handleSelector,
             enable: () => !!document.querySelector(".o_move_handle") || this.dragStarted, // Still needed ?
             dropzones: () => dropzoneEls,
