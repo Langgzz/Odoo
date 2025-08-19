@@ -18464,6 +18464,7 @@ test(`list with custom cog action that has a confirmation target="new" action`, 
         "web_read",
     ]);
 });
+<<<<<<< a3df185d2875d5e19c9b39c62cf3dd60035a1dd4
 
 test(`cache web_search_read`, async () => {
     let searchReadDef;
@@ -18833,3 +18834,23 @@ test(`cache web_read_group (with sample data, change)`, async () => {
     expect(`.o_group_header`).toHaveCount(2);
     expect(queryAllTexts(`.o_group_header`)).toEqual(["-4 (1)", "44 (1)"]);
 });
+||||||| 9ecd1b35e87f457fc37eff0e35e979b5940cad4d
+=======
+
+test(`basic open record with allowOpenAction`, async () => {
+    mockService("action", {
+        doActionButton(params) {
+            const { name } = params;
+            expect.step(`execute_action: ${name}`, params);
+        },
+    });
+    await mountView({
+        resModel: "foo",
+        type: "list",
+        arch: `<list action="test_action" type="object"><field name="foo"/></list>`,
+        allowOpenAction: false,
+    });
+    await contains(".o_field_cell").click();
+    expect.verifySteps([]);
+});
+>>>>>>> 1bf611c7721f6131ea45fcc9e26aaaa06c91a39b
