@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="stock.StatusAvatar">
+        <div class="o-mail-Avatar o_avatar d-flex align-items-center" t-att-class="props.cssClass">
+            <span class="position-relative">
+                <img t-attf-class="rounded"
+                    t-attf-src="/web/image/{{props.resModel}}/{{props.resId}}/avatar_128"
+                    t-on-click.stop.prevent="onClickAvatar"
+                />
+                <span class="status_avatar position-absolute d-flex align-items-center justify-content-center bg-inherit rounded-circle o-md">
+                    <ImStatus t-if="user" persona="user" />
+                </span>
+            </span>
+            <span t-if="props.displayName" class="text-truncate w-0 flex-grow-1" t-esc="props.displayName"/>
+        </div>
+    </t>
+</templates>
