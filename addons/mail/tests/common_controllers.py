@@ -148,7 +148,7 @@ class MailControllerAttachmentCommon(MailControllerCommon):
                 files={"ufile": file},
             )
             res.raise_for_status()
-            return json.loads(res.content.decode("utf-8"))["data"]["ir.attachment"][0]["id"]
+            return json.loads(res.content.decode("utf-8"))["data"]["store_data"]["ir.attachment"][0]["id"]
 
     def _delete_attachment(self, attachment, token):
         with mute_logger("odoo.http"):

@@ -321,7 +321,10 @@ const threadPatch = {
                 channel_id: this.id,
                 limit,
             });
-            const { "ir.attachment": attachments = [] } = this.store.insert(data);
+            this.store.insert(data.store_data);
+            const attachments = data.attachment_ids.map((id) =>
+                this.store["ir.attachment"].get(id)
+            );
             if (attachments.length < limit) {
                 this.areAttachmentsLoaded = true;
             }
