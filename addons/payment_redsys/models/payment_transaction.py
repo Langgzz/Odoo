@@ -7,7 +7,7 @@ from odoo import _, api, fields, models
 from odoo.tools.urls import urljoin
 
 from odoo.addons.payment import utils as payment_utils
-from odoo.addons.payment.const import COUNTRY_NUMERIC_CODES, CURRENCY_4217_MAPPING
+from odoo.addons.payment.const import COUNTRY_NUMERIC_CODES
 from odoo.addons.payment.logging import get_payment_logger
 from odoo.addons.payment_redsys import const
 from odoo.addons.payment_redsys.controllers.main import RedsysController
@@ -80,7 +80,7 @@ class PaymentTransaction(models.Model):
         webhook_url = urljoin(base_url, RedsysController._webhook_url)
         merchant_parameters = {
             'DS_MERCHANT_AMOUNT': str(converted_amount),
-            'DS_MERCHANT_CURRENCY': CURRENCY_4217_MAPPING[self.currency_id.name],
+            'DS_MERCHANT_CURRENCY': self.currency_id.iso_numeric,
             'DS_MERCHANT_MERCHANTCODE': self.provider_id.redsys_merchant_code,
             'DS_MERCHANT_TERMINAL': self.provider_id.redsys_merchant_terminal,
             'DS_MERCHANT_ORDER': self.reference,
@@ -124,9 +124,9 @@ class PaymentTransaction(models.Model):
         amount = payment_utils.to_major_currency_units(
             float(payment_data.get('Ds_Amount', 0)), self.currency_id
         )
-        currency = payment_utils.get_currency_alphabetic_code_from_numeric_code(
-            payment_data.get('Ds_Currency')
-        )
+        currency = self.env['res.currency'].search([
+            ('iso_numeric', '=', payment_data.get('Ds_Currency'))
+        ]).name
         return {
             'amount': amount,
             'currency_code': currency,
@@ -136,6 +136,13 @@ class PaymentTransaction(models.Model):
         """Override of `payment' to update the transaction based on the payment data."""
         if self.provider_code != 'redsys':
             return super()._apply_updates(payment_data)
+
+        # Update the payment method.
+        card_brand = payment_data.get('Ds_Card_Brand')
+        payment_method = self.env['payment.method']._get_from_code(
+            card_brand, mapping=const.PAYMENT_METHODS_MAPPING
+        )
+        self.payment_method_id = payment_method or self.payment_method_id
 
         # Update the payment state.
         status_code = payment_data['Ds_Response']

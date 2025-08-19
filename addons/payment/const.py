@@ -258,23 +258,6 @@ COUNTRY_NUMERIC_CODES = {
     'ZM': '894'
 }
 
-# Mapping of ISO 4217 currency codes (alpha to numeric).
-CURRENCY_4217_MAPPING = {
-    'AMD': '051',  # Armenian Dram
-    'AUD': '036',  # Australian Dollar
-    'BRL': '986',  # Brazilian Real
-    'CAD': '124',  # Canadian Dollar
-    'CNY': '156',  # Chinese Yuan
-    'EUR': '978',  # Euro
-    'GBP': '826',  # Pound Sterling
-    'INR': '356',  # Indian Rupee
-    'JPY': '392',  # Japanese Yen
-    'KRW': '410',  # South Korean Won
-    'RUB': '643',  # Russian Ruble
-    'USD': '840',  # United States Dollar
-    'ZAR': '710',  # South African Rand
-}
-
 # Mapping of ISO 4217 currency codes to their number of decimals.
 # See https://en.wikipedia.org/wiki/ISO_4217#Minor_unit_fractions.
 CURRENCY_MINOR_UNITS = {
