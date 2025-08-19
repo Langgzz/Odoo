@@ -335,6 +335,7 @@ class AccountEdiXmlUBL20(models.AbstractModel):
             # A reason should be provided. In Odoo, we only manage discounts.
             # Full code list is available here:
             # https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5189/
+            'allowance_charge_reason': 'Discount',
             'allowance_charge_reason_code': 95,
 
             # The discount should be provided as an amount.
