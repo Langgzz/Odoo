@@ -466,8 +466,8 @@ class ProcurementGroup(models.Model):
         default=lambda self: self.env['ir.sequence'].next_by_code('procurement.group') or '',
         required=True)
     move_type = fields.Selection(
-        [('direct', 'Partial'), ('one', 'All at once')],
-        string='Delivery Type'
+        [('direct', 'Partial'), ('one', 'All at once')], string='Delivery Type',
+        default=lambda self: self.env['ir.config_parameter'].sudo().get_param('sale_stock.picking_policy', 'direct')
     )
     stock_move_ids = fields.One2many('stock.move', 'group_id', string="Related Stock Moves")
 

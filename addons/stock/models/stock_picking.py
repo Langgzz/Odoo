@@ -147,8 +147,8 @@ class StockPickingType(models.Model):
     )
     kanban_dashboard_graph = fields.Text(compute='_compute_kanban_dashboard_graph')
     move_type = fields.Selection([
-        ('direct', 'As soon as possible'), ('one', 'When all products are ready')],
-        'Shipping Policy', default='direct', required=True,
+        ('direct', 'As soon as possible, with back orders'), ('one', 'When all products are ready')], 'Shipping Policy',
+        default=lambda self: self.env['ir.config_parameter'].sudo().get_param('sale_stock.picking_policy', 'direct'), required=True,
         help="It specifies goods to be transferred partially or all at once")
 
     @api.model_create_multi
@@ -561,8 +561,8 @@ class StockPicking(models.Model):
     return_count = fields.Integer('# Returns', compute='_compute_return_count', compute_sudo=False)
 
     move_type = fields.Selection([
-        ('direct', 'As soon as possible'), ('one', 'When all products are ready')], 'Shipping Policy',
-        compute='_compute_move_type', store=True, required=True, readonly=False, precompute=True,
+        ('direct', 'As soon as possible, with back orders'), ('one', 'When all products are ready')], 'Shipping Policy',
+        compute='_compute_move_type', inverse='_inverse_move_type', store=True, required=True, precompute=True,
         help="It specifies goods to be deliver partially or all at once")
     state = fields.Selection([
         ('draft', 'Draft'),
@@ -721,6 +721,11 @@ class StockPicking(models.Model):
         for record in self:
             if not record.group_id.move_type:
                 record.move_type = record.picking_type_id.move_type
+
+    def _inverse_move_type(self):
+        for picking in self:
+            if picking.group_id and picking.group_id.move_type != picking.move_type:
+                picking.group_id.move_type = picking.move_type
 
     @api.depends('date_deadline', 'scheduled_date')
     def _compute_has_deadline_issue(self):
