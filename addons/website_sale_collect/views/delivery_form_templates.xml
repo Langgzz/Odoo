@@ -12,41 +12,24 @@
                 t-as="order_line"
                 t-attf-class="d-flex gap-3 m-2 position-relative"
             >
-                <t t-set="order_product_id" t-value="order_line.product_id"/>
                 <div class="d-flex align-items-center gap-2">
-                    <a t-att-href="order_product_id.website_url">
+                    <a t-att-href="order_line.product_id.website_url">
                         <span
-                            t-field="order_product_id.image_128"
+                            t-field="order_line.product_id.image_128"
                             t-options="{'widget': 'image', 'qweb_img_responsive': False, 'class': 'o_image_64_max rounded'}"
                         />
                     </a>
                 </div>
                 <div>
-                    <t t-out="order_product_id.name"/>
+                    <t t-out="order_line.product_id.name"/>
                     ( <t t-out="order_line.shop_warning"/> )
                     <div name="o_wsale_unavailable_line_button_container">
-                        <t t-set="order_partner_id" t-value="order_line.order_id.partner_id"/>
-                        <t
-                            t-set="partner_has_stock_notification"
-                            t-value="order_product_id._has_stock_notification(order_partner_id)"
-                        />
-                        <t
-                            t-set="products_with_stock_notification"
-                            t-value="request and request.session.get('product_with_stock_notification_enabled', set())"
-                        />
-                        <t
-                            t-set="session_has_stock_notification"
-                            t-value="order_product_id.id in products_with_stock_notification"
-                        />
-                        <t
-                            t-set="has_stock_notification"
-                            t-value="partner_has_stock_notification or session_has_stock_notification"
-                        />
-                        <div id="stock_notification_div" t-if="not order_product_id.allow_out_of_stock_order">
+                        <t t-set="line_product" t-value="order_line.product_id"/>
+                        <div t-if="not line_product.allow_out_of_stock_order" id="stock_notification_div">
                             <div
-                                class="btn btn-link px-0"
-                                t-if="not has_stock_notification"
+                                t-if="line_product not in (products_with_stock_notification or [])"
                                 id="product_stock_notification_message"
+                                class="btn btn-link px-0"
                             >
                                 <small>
                                     <i class="fa fa-envelope-o me-2"/>Get notified when back in stock
@@ -60,12 +43,9 @@
                                         name="email"
                                         type="text"
                                         placeholder="johndoe@example.com"
-                                        t-att-value="
-                                            order_partner_id.email
-                                            or request.session.get('stock_notification_email', '')
-                                        "
+                                        t-att-value="stock_notification_email or ''"
                                     />
-                                    <input name="product_id" type="hidden" t-att-value="order_product_id.id"/>
+                                    <input name="product_id" type="hidden" t-att-value="line_product.id"/>
                                     <div id="product_stock_notification_form_submit_button" class="btn btn-primary">
                                         <i class="fa fa-paper-plane"/>
                                     </div>
@@ -74,7 +54,7 @@
                                     Invalid email
                                 </div>
                             </div>
-                            <div 
+                            <div
                                 id="stock_notification_success_message"
                                 t-att-class="'text-muted' if has_stock_notification else 'd-none'"
                             >
@@ -92,7 +72,7 @@
                         >
                             <span
                                 t-att-data-line-id="order_line.id"
-                                t-att-data-product-id="order_product_id.id"
+                                t-att-data-product-id="order_line.product_id.id"
                             >
                                 Remove
                             </span>
@@ -104,7 +84,7 @@
                             <i
                                 class="fa fa-trash-o"
                                 t-att-data-line-id="order_line.id"
-                                t-att-data-product-id="order_product_id.id"
+                                t-att-data-product-id="order_line.product_id.id"
                             />
                         </button>
                     </div>
