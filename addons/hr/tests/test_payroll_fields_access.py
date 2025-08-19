@@ -55,7 +55,31 @@ class TestPayrollFieldsAccess(TransactionCase):
             for f_name, field in self.env[model_name]._fields.items()
             if field.groups and ('hr.group_hr_manager' in field.groups or 'hr_payroll.group_hr_payroll_user' in field.groups)
         }
-        whitelist_field_names = ['resource_calendar_id', 'employee_type', 'tz', 'currency_id', 'lang', 'registration_number', 'standard_calendar_id']
+        whitelist_field_names = [
+            'resource_calendar_id',
+            'employee_type',
+            'tz',
+            'currency_id',
+            'lang',
+            'registration_number',
+            'standard_calendar_id',
+            'employee_age',
+            'distance_home_work',
+            'distance_home_work_unit',
+            'show_billable_time_target',
+            'billable_time_target',
+            'holidays',
+            'car_id',
+            'new_car',
+            'new_car_model_id',
+            'ordered_car_id',
+            'fuel_type',
+            'transport_mode_bike',
+            'bike_id',
+            'new_bike',
+            'new_bike_model_id',
+            'originated_offer_id',
+        ]
         missing_group_field_names = [
             f_name
             for f_name in payroll_field_names

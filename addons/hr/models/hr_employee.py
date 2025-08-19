@@ -151,6 +151,8 @@ class HrEmployee(models.Model):
     is_past = fields.Boolean(related='version_id.is_past', inherited=True, groups="hr.group_hr_manager")
     is_future = fields.Boolean(related='version_id.is_future', inherited=True, groups="hr.group_hr_manager")
     is_in_contract = fields.Boolean(related='version_id.is_in_contract', inherited=True, groups="hr.group_hr_manager")
+    structure_type_id = fields.Many2one(readonly=False, related='version_id.structure_type_id', inherited=True, groups="hr.group_hr_manager")
+    contract_type_id = fields.Many2one(readonly=False, related='version_id.contract_type_id', inherited=True, groups="hr.group_hr_manager")
 
     # employee in company
     parent_id = fields.Many2one('hr.employee', 'Manager', tracking=True, index=True,
@@ -1109,7 +1111,11 @@ class HrEmployee(models.Model):
 
         employee = super().new(new_vals, origin, ref)
         version_vals['employee_id'] = employee
-        self.env['hr.version'].new(version_vals)
+        self.env['hr.version'].new({
+            f_name: value
+            for f_name, value in version_vals.items()
+            if self.env['hr.version']._has_field_access(self.env['hr.version']._fields[f_name], 'read')
+        })
         return employee
 
     @api.model_create_multi
