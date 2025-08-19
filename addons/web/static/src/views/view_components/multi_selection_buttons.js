@@ -1,5 +1,6 @@
 import { Component, onWillRender, reactive, toRaw, useEffect, useRef, useState } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 import { Time } from "@web/core/l10n/time";
 import { usePopover } from "@web/core/popover/popover_hook";
@@ -9,6 +10,7 @@ import { extractFieldsFromArchInfo } from "@web/model/relational_model/utils";
 import { CallbackRecorder, useSetupAction } from "@web/search/action_hook";
 import { FormArchParser } from "@web/views/form/form_arch_parser";
 import { MultiCreatePopover } from "./multi_create_popover";
+import { _t } from "@web/core/l10n/translation";
 
 export class MultiSelectionButtons extends Component {
     static template = "web.MultiSelectionButtons";
@@ -16,6 +18,7 @@ export class MultiSelectionButtons extends Component {
 
     setup() {
         this.viewService = useService("view");
+        this.dialogService = useService("dialog");
         this.state = useState({ isReady: false });
         onWillRender(() => {
             if (this.props.reactive.visible && !this.state.isReady) {
@@ -162,6 +165,18 @@ export class MultiSelectionButtons extends Component {
             return;
         }
         this.multiCreatePopover.open(this.addButtonRef.el, this.getMultiCreatePopoverProps());
+    }
+
+    onDelete() {
+        this.dialogService.add(ConfirmationDialog, {
+            body: _t("Are you sure you want to delete the %(nbSelected)s selected records?", {
+                nbSelected: this.props.reactive.nbSelected,
+            }),
+            confirm: async () => {
+                this.props.reactive.onDelete();
+            },
+            cancel: () => {},
+        });
     }
 }
 
