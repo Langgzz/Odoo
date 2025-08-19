@@ -167,6 +167,12 @@ class MailScheduledMessage(models.Model):
         else:
             raise UserError(_("You are not allowed to send this scheduled message"))
 
+    def _get_post_message_extra_params(self):
+        """ Method to override in order to add custom parameters that can be used
+            when posting the scheduled messages.
+        """
+        return {}
+
     def _post_message(self, raise_exception=True):
         """ Post the scheduled messages.
             They are posted using their creator as user so that one can check that the creator has
@@ -192,6 +198,7 @@ class MailScheduledMessage(models.Model):
                     partner_ids=list(scheduled_message.partner_ids.ids),
                     subtype_xmlid='mail.mt_note' if scheduled_message.is_note else 'mail.mt_comment',
                     **{k: v for k, v in json.loads(scheduled_message.notification_parameters or '{}').items() if k in notification_parameters_whitelist},
+                    **self._get_post_message_extra_params(),
                 )
                 if auto_commit:
                     self.env.cr.commit()
