@@ -24,22 +24,22 @@ export class ImportAction extends Component {
         DocumentationLink,
     };
     static props = { ...standardActionServiceProps };
+    static path = "import";
+    static displayName = _t("Import a File");
 
     setup() {
         this.actionService = useService("action");
+
         this.notification = useService("notification");
         this.orm = useService("orm");
         this.env.config.setDisplayName(this.props.action.name || _t("Import a File"));
-        // this.props.action.params.model is there for retro-compatiblity issues
-        this.resModel = this.props.action.params.model || this.props.action.params.active_model;
-        if (this.resModel) {
-            this.props.updateActionState({ active_model: this.resModel });
-        }
+
         this.model = useImportModel({
             env: this.env,
-            resModel: this.resModel,
-            context: this.props.action.params.context || {},
+            action: JSON.parse(this.props.action.params?.currentAction || null),
+            context: this.props.action.params?.context || {},
             orm: this.orm,
+            actionService: this.actionService,
         });
 
         this.state = useState({
@@ -86,7 +86,7 @@ export class ImportAction extends Component {
                     await this.uploadFiles(this.uploadFilesRoute, {
                         csrf_token: odoo.csrf_token,
                         ufile: [file],
-                        model: this.resModel,
+                        model: this.model.resModel,
                         id: this.model.id,
                     });
                     this.handleFilesUpload([file]);
@@ -97,18 +97,23 @@ export class ImportAction extends Component {
         onWillStart(() => this.model.init());
     }
 
-    exit(resIds) {
+    cancel() {
+        this.env.config.historyBack();
+    }
+
+    openRecords(resIds) {
         this.actionService.doAction({
             type: "ir.actions.act_window",
             name: _t("Imported records"),
             res_model: this.model.resModel,
             view_mode: "tree,form",
-            views: [
+            views: this.model.action.views || [
                 [false, "list"],
                 [false, "form"],
             ],
             domain: [["id", "in", resIds]],
             target: "current",
+            path: "imported-records",
         });
     }
 
@@ -241,7 +246,7 @@ export class ImportAction extends Component {
                     type: "success",
                 });
                 if (!this.state.isPaused) {
-                    this.exit(res.ids);
+                    this.openRecords(res.ids);
                 }
             } else {
                 this.state.isTested = true;

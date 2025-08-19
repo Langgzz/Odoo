@@ -145,7 +145,7 @@ export function makeActionManager(env, router = _router) {
         const { model, method } = ev.detail.data.params;
         if (model === "ir.actions.act_window" && UPDATE_METHODS.includes(method)) {
             rpcBus.trigger("CLEAR-CACHES", "/web/action/load");
-            const virtualStack = await _controllersFromState();
+            const virtualStack = await _controllersFromState(router.current);
             const nextStack = [...virtualStack, controllerStack[controllerStack.length - 1]];
             nextStack[nextStack.length - 1].config.breadcrumbs.splice(
                 0,
@@ -161,15 +161,15 @@ export function makeActionManager(env, router = _router) {
     // ---------------------------------------------------------------------------
 
     /**
-     * Create an array of virtual controllers based on the current state of the
-     * router.
+     * Create an array of virtual controllers based on the given state.
      *
+     * @private
+     * @param {object} state
      * @returns {Promise<object[]>} an array of virtual controllers
      */
-    async function _controllersFromState() {
+    async function _controllersFromState(state) {
         const currentState = JSON.parse(browser.sessionStorage.getItem("current_state") || "{}");
-        let state = router.current;
-        if (router.stateToUrl(currentState) === browser.location.pathname) {
+        if (router.stateToUrl(currentState) === router.stateToUrl(state)) {
             state = currentState;
         }
         if (!state?.actionStack?.length) {
@@ -468,10 +468,10 @@ export function makeActionManager(env, router = _router) {
 
     /**
      * @private
-     * @param {object} [state] the state from which to get the action params
+     * @param {object} state the state from which to get the action params
      * @returns {{ actionRequest: object, options: object} | null}
      */
-    function _getActionParams(state = router.current) {
+    function _getActionParams(state) {
         const options = {};
         let actionRequest = null;
         const storedAction = browser.sessionStorage.getItem("current_action");
@@ -1710,13 +1710,16 @@ export function makeActionManager(env, router = _router) {
 
     /**
      * Restores a stack of virtual controllers from the current contents of the
-     * URL and performs a "doAction" on the last one.
+     * state (usually router.current) and performs a "doAction" on the last one.
      *
+     * @private
+     * @param {object} state
      * @returns {Promise<boolean>} true if doAction was performed
      */
-    async function loadState() {
-        const newStack = await _controllersFromState();
-        const actionParams = _getActionParams();
+
+    async function _loadState(state) {
+        const newStack = await _controllersFromState(state);
+        const actionParams = _getActionParams(state);
         if (actionParams) {
             // Params valid => performs a "doAction"
             const { actionRequest, options } = actionParams;
@@ -1726,7 +1729,25 @@ export function makeActionManager(env, router = _router) {
             } else {
                 options.newStack = newStack;
             }
-            await doAction(actionRequest, options);
+            try {
+                await doAction(actionRequest, options);
+            } catch (error) {
+                if (
+                    error.exceptionName === "odoo.addons.web.controllers.action.MissingActionError"
+                ) {
+                    if (state.actionStack.length > 1) {
+                        const newState = {
+                            ...state.actionStack.slice(0, -1).at(-1),
+                            actionStack: [...state.actionStack.slice(0, -1)],
+                        };
+                        _loadState(newState);
+                    } else {
+                        env.bus.trigger("WEBCLIENT:LOAD_DEFAULT_APP");
+                    }
+                } else {
+                    throw error;
+                }
+            }
             return true;
         }
     }
@@ -1796,7 +1817,9 @@ export function makeActionManager(env, router = _router) {
             env.bus.trigger("ACTION_MANAGER:UI-UPDATED", mode);
         },
         restore,
-        loadState,
+        loadState() {
+            return _loadState(router.current);
+        },
         async loadAction(actionRequest, context) {
             const action = await _loadAction(actionRequest, context);
             return _preprocessAction(action, context);

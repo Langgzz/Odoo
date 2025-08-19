@@ -44,6 +44,14 @@ class Partner extends models.Model {
         comodel_name: "comodel.test",
     });
     _records = [];
+    _views = {
+        form: `
+            <form>
+                <field name="foo"/>
+            </form>
+        `,
+        list: `<list><field name="foo"/></list>`,
+    };
 }
 
 defineModels([Partner]);
@@ -56,11 +64,19 @@ defineActions([
         tag: "import",
         target: "current",
         type: "ir.actions.client",
-        params: {
-            active_model: "partner",
-        },
+    },
+    {
+        id: 2,
+        name: "Partner",
+        res_model: "partner",
+        views: [
+            [false, "list"],
+            [false, "form"],
+        ],
     },
 ]);
+
+onRpc("has_group", () => true);
 
 let totalRows = 0;
 
@@ -257,7 +273,7 @@ describe("Import view", () => {
     test("UI before file upload", async () => {
         const templateURL = "/myTemplateURL.xlsx";
 
-        redirect("/odoo");
+        redirect("/odoo/action-2");
 
         onRpc("partner", "get_import_templates", ({ route }) => {
             expect.step(route);
@@ -271,12 +287,7 @@ describe("Import view", () => {
             "/web/dataset/call_kw/partner/get_import_templates",
             "/web/dataset/call_kw/base_import.import/create",
         ]);
-        expect(browser.location.href).toBe(
-            "https://www.hoot.test/odoo/import?active_model=partner",
-            {
-                message: "the url contains the active_model",
-            }
-        );
+        expect(browser.location.href).toBe("https://www.hoot.test/odoo/action-2/import");
         expect(".o_import_action").toHaveCount(1);
         expect(".o_nocontent_help .btn-outline-primary").toHaveText("Some Import Template");
         expect(".o_nocontent_help .btn-outline-primary").toHaveProperty(
@@ -299,6 +310,7 @@ describe("Import view", () => {
         onRpc("base_import.import", "parse_preview", ({ route }) => expect.step(route));
         onRpc("base_import.import", "create", ({ route }) => expect.step(route));
 
+        redirect("/odoo/action-2");
         await mountWebClient();
         await getService("action").doAction(1);
         expect.verifySteps([
@@ -380,6 +392,7 @@ describe("Import view", () => {
             });
         });
         onRpc("base_import.import", "create", ({ route }) => expect.step(route));
+        redirect("/odoo/action-2");
         await mountWebClient();
         await getService("action").doAction(1);
         expect.verifySteps([
@@ -496,11 +509,13 @@ describe("Import view", () => {
                     expect(action).toEqual({
                         type: "ir.actions.act_window",
                         name: "Imported records",
+                        path: "imported-records",
                         res_model: "partner",
                         view_mode: "tree,form",
                         views: [
                             [false, "list"],
                             [false, "form"],
+                            [false, "search"],
                         ],
                         domain: [["id", "in", [1]]],
                         target: "current",
@@ -512,6 +527,7 @@ describe("Import view", () => {
         onRpc("base_import.import", "execute_import", ({ route }) => {
             expect.step(route);
         });
+        redirect("/odoo/action-2");
         await mountWebClient();
         await getService("action").doAction(1);
         expect.verifySteps(["action"]);
