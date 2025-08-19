@@ -1,9 +1,10 @@
-from contextlib import suppress
-from base64 import b64decode
 import binascii
+from base64 import b64decode
+from contextlib import suppress
+
 from lxml import etree
 
-from odoo import _, api, fields, models, Command
+from odoo import Command, _, api, fields, models
 from odoo.tools.mimetypes import guess_mimetype
 
 
@@ -14,13 +15,27 @@ class AccountMove(models.Model):
         comodel_name='ir.attachment',
         string="Attachment",
         compute=lambda self: self._compute_linked_attachment_id('ubl_cii_xml_id', 'ubl_cii_xml_file'),
-        depends=['ubl_cii_xml_id']
+        depends=['ubl_cii_xml_file'],
     )
     ubl_cii_xml_file = fields.Binary(
         attachment=True,
         string="UBL/CII File",
         copy=False,
     )
+    ubl_cii_xml_filename = fields.Char(
+        string="UBL/CII Filename",
+        compute='_compute_filename',
+    )
+
+    # -------------------------------------------------------------------------
+    # COMPUTE
+    # -------------------------------------------------------------------------
+
+    @api.depends('ubl_cii_xml_file')
+    def _compute_filename(self):
+        """ Compute the filename based on the uploaded file. """
+        for record in self:
+            record.ubl_cii_xml_filename = record.ubl_cii_xml_id.name
 
     # -------------------------------------------------------------------------
     # ACTIONS
