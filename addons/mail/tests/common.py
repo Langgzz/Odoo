@@ -2013,9 +2013,9 @@ class MailCommon(MailCase):
         Not written in a modular way to avoid complex override for a simple test tool.
         """
         for data in channels_data:
-            # if 'ai_livechat' module is not installed
-            if "livechat_with_ai_agent" not in self.env["discuss.channel"]._fields:
-                data.pop("livechat_with_ai_agent", None)
+            # 'ai_agent_count' not in self.env['im_livechat.channel']._fields => ai_livechat module is not installed.
+            if 'ai.agent' not in self.env or data.get('channel_type') == 'livechat' and 'ai_agent_count' not in self.env['im_livechat.channel']._fields:
+                data.pop("ai_agent_id", None)
         return list(channels_data)
 
     def _filter_messages_fields(self, /, *messages_data):

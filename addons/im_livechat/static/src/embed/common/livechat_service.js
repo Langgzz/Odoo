@@ -118,6 +118,7 @@ export class LivechatService {
                 previous_operator_id: expirableStorage.getItem(OPERATOR_STORAGE_KEY),
                 chatbot_script_id: originThread?.chatbot?.script.id ?? this.store.livechat_rule?.chatbot_script_id?.id,
                 extra_operator_lookup_params: this.getExtraOperatorLookupParams(originThread, options),
+                extra_channel_info: this.getExtraChannelInfo(options),
                 persisted: options.persist ?? persist,
             },
             { silent: true }
@@ -138,6 +139,10 @@ export class LivechatService {
     }
 
     getExtraOperatorLookupParams(thread, options){
+        return {};
+    }
+
+    getExtraChannelInfo(options){
         return {};
     }
 
