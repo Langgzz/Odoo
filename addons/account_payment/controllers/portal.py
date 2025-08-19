@@ -14,9 +14,9 @@ class PortalAccount(portal.PortalAccount, PaymentPortal):
     def _invoice_get_page_view_values(self, invoice, access_token, payment=False, amount=None, **kwargs):
         # EXTENDS account
 
-        kwargs.update({'amount': amount}) # pass to super
+        kwargs.update({'amount': amount})  # Pass to super
         values = super()._invoice_get_page_view_values(invoice, access_token, **kwargs)
-        kwargs.pop('amount', None) # prevent crash on `_get_compatible_providers`
+        kwargs.pop('amount', None)  # Prevent crash on `_get_compatible_providers`
 
         if not invoice._has_to_be_paid():
             # Do not compute payment-related stuff if given invoice doesn't have to be paid.
