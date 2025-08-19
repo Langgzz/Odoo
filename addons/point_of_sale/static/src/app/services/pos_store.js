@@ -625,7 +625,7 @@ export class PosStore extends WithLazyGetterTrap {
         if (!this.config.module_pos_restaurant) {
             this.selectedOrderUuid = openOrders.length
                 ? openOrders[openOrders.length - 1].uuid
-                : this.addNewOrder().uuid;
+                : null;
         }
 
         this.markReady();
