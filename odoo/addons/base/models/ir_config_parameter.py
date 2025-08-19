@@ -5,12 +5,15 @@ Store database-specific configuration parameters
 
 import uuid
 import logging
+from typing import Literal, TypeVar
 
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
-from odoo.tools import config, ormcache, mute_logger
+from odoo.tools import config, ormcache, mute_logger, str2bool
 
 _logger = logging.getLogger(__name__)
+
+T = TypeVar('T')
 
 """
 A dictionary holding some configuration parameters to be initialized when the database is created.
@@ -34,7 +37,7 @@ class IrConfig_Parameter(models.Model):
     _allow_sudo_commands = False
 
     key = fields.Char(required=True)
-    value = fields.Text(required=True)
+    value = fields.Text()
 
     _key_uniq = models.Constraint(
         'unique (key)',
@@ -56,51 +59,90 @@ class IrConfig_Parameter(models.Model):
             if force or not params:
                 params.set_param(key, func())
 
-    @api.model
-    def get_param(self, key, default=False):
-        """Retrieve the value for a given key.
+    def set_bool(self, key, value):
+        self._set(key, str2bool(value or 'False'), 'bool')
 
-        :param string key: The key of the parameter value to retrieve.
-        :param string default: default value if parameter is missing.
-        :return: The value of the parameter, or ``default`` if it does not exist.
-        :rtype: string
-        """
+    def set_int(self, key, value):
+        self._set(key, int(value or '0'), 'int')
+
+    def set_float(self, key, value):
+        self._set(key, float(value or '0.0'), 'float')
+
+    def set_str(self, key, value):
+        self._set(key, str(value or ''), 'str')
+
+    def _set(self, key: str, value: bool | float | str, type_: Literal['bool', 'int', 'float', 'str']):
+        old_value = self._get(key, type_)
+        if old_value is None:
+            self.create({'key': key, 'value': str(value) if value else False})
+            return
+        if old_value != value:
+            param = self.search([('key', '=', key)])
+            param.write({'value': str(value) if value else False})
+
+    def get_bool(self, key: str, default: T = False) -> bool | T:
         self.browse().check_access('read')
-        return self._get_param(key) or default
+        value = self._get(key, 'bool')
+        if value is None:
+            return default
+        return value
 
-    @api.model
-    @ormcache('key')
-    def _get_param(self, key):
-        # we bypass the ORM because get_param() is used in some field's depends,
-        # and must therefore work even when the ORM is not ready to work
+    def get_int(self, key: str, default: T = 0) -> int | T:
+        self.browse().check_access('read')
+        value = self._get(key, 'int')
+        if value is None:
+            return default
+        return value
+
+    def get_float(self, key: str, default: T = 0.0) -> float | T:
+        self.browse().check_access('read')
+        value = self._get(key, 'float')
+        if value is None:
+            return default
+        return value
+
+    def get_str(self, key: str, default: T = '') -> str | T:
+        self.browse().check_access('read')
+        value = self._get(key, 'str')
+        if value is None:
+            return default
+        return value
+
+    @ormcache('key', 'type_')
+    def _get(self, key, type_='str'):
         self.flush_model(['key', 'value'])
         self.env.cr.execute("SELECT value FROM ir_config_parameter WHERE key = %s", [key])
         result = self.env.cr.fetchone()
-        return result and result[0]
+        if not result:
+            return None
+        value = result[0] or ''
+        try:
+            return self._convert_type(value, type_)
+        except ValueError:
+            _logger.error("ir.config_parameter with key %s has invalid value %s for type %s", key, value, type_)
+            return None
+
+    def _convert_type(self, value: str, type_: Literal['bool', 'int', 'float', 'str']) -> bool | float | str:
+        if type_ == 'bool':
+            return str2bool(value or 'False')
+        if type_ == 'int':
+            return int(value or '0')
+        if type_ == 'float':
+            return float(value or '0.0')
+        if type_ == 'str':
+            return value
+        raise ValueError("Invalid type: %s" % type_)
+
+    @api.model
+    def get_param(self, key, default=False):
+        return self._get(key, 'str') or default
+
+    def _get_param(self, key):
+        return self._get(key, 'str', None)
 
     @api.model
     def set_param(self, key, value):
-        """Sets the value of a parameter.
-
-        :param string key: The key of the parameter value to set.
-        :param string value: The value to set.
-        :return: the previous value of the parameter or False if it did
-                 not exist.
-        :rtype: string
-        """
-        param = self.search([('key', '=', key)])
-        if param:
-            old = param.value
-            if value is not False and value is not None:
-                if str(value) != old:
-                    param.write({'value': value})
-            else:
-                param.unlink()
-            return old
-        else:
-            if value is not False and value is not None:
-                self.create({'key': key, 'value': value})
-            return False
+        self._set(key, False if value is False or value is None else str(value), 'str')
 
     @api.model_create_multi
     def create(self, vals_list):
