@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+<template id="s_whatsapp" name="Whatsapp">
+    <section class="s_whatsapp_page">
+        <div class="o_container_small">
+        This is whatsapp snippet
+        </div>
+    </section>
+</template>
+
+</odoo>
