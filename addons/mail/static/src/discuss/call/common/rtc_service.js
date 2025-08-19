@@ -607,6 +607,7 @@ export class Rtc extends Record {
      * Notifies the server and does the cleanup of the current call.
      */
     async leaveCall(channel = this.state.channel) {
+        channel.inMeeting = false;
         this.state.hasPendingRequest = true;
         await this.rpcLeaveCall(channel);
         this.endCall(channel);
@@ -685,9 +686,24 @@ export class Rtc extends Record {
         this.soundEffectsService.play("mic-off");
     }
 
-    async enterFullscreen() {
-        const Call = registry.category("discuss.call/components").get("Call");
-        await this.fullscreen.enter(Call, { id: CALL_FULLSCREEN_ID });
+    /**
+     *
+     * @param {*} param0
+     * @param {boolean} [options.meeting] - Optional flag to start the call with the meeting view.
+     * If true, the browser's header (address bar, tabs, etc.) will be visible.
+     * * @param {import("@mail/discuss/call/common/meeting").MeetingPanel} [param0.initialSidePanel=false]
+     */
+    async enterFullscreen({ meeting = false, initialSidePanel = false } = {}) {
+        const Meeting = registry.category("discuss.call/components").get("Meeting");
+        const channel = this.channel;
+        await this.fullscreen.enter(Meeting, {
+            id: CALL_FULLSCREEN_ID,
+            keepBrowserHeader: meeting,
+            props: { initialSidePanel },
+        });
+        if (this.channel.eq(channel)) {
+            this.channel.inMeeting = true;
+        }
     }
 
     async exitFullscreen() {
