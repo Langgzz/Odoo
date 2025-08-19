@@ -8,6 +8,7 @@ import { createElement, append, createTextNode } from "@web/core/utils/xml";
 const STATUS_ROLL_PAPER_HAS_RUN_OUT = 0x00080000;
 const STATUS_ROLL_PAPER_HAS_ALMOST_RUN_OUT = 0x00020000;
 const ERROR_CODE_PRINTER_NOT_REACHABLE = "PRINTER_NOT_REACHABLE";
+const ERROR_CODE_REQUEST_BACKEND = "BACKEND_REQUEST_FAILED";
 
 function ePOSPrint(children) {
     let ePOSLayout = getTemplate("point_of_sale.ePOSLayout");
@@ -28,20 +29,15 @@ function ePOSPrint(children) {
 export class EpsonPrinter extends BasePrinter {
     setup({ ip, posConfigId, posData, printerType, busService }) {
         super.setup(...arguments);
-        debugger;
         this.busService = busService;
         this.url = window.location.protocol + "//" + ip;
         this.address = this.url + "/cgi-bin/epos/service.cgi?devid=local_printer";
         this.posConfigId = posConfigId;
         this.posData = posData;
         this.printerType = printerType; //ePoS or Server Direct Print
-        this.onNotified = getOnNotified(this.busService, "EPSON SERVER DIRECT PRINT");
-        this.onNotified("EPSON SERVER DIRECT PRINT", async (data) => {
-            console.log(data);
-            debugger;
-        });
+        this.onNotified = getOnNotified(this.busService, "EPSON");
+        this.posData.connectWebSocket("EPSON", (this.epsonServerDirectPrintNotification.bind(this)));
     }
-
 
     epsonPrint(children) {
         const layout_xml = this.printerType === "epson_epos" ? "ePOSLayout" : "ServerDirectPrintLayout";
@@ -112,18 +108,51 @@ export class EpsonPrinter extends BasePrinter {
         }
     }
 
+    /*
+        * This method is called when the Epson Server Direct Print printer
+        * sends a notification via WebSocket.
+        * It resolves the pending print job promise with the received data.
+        * This is used to handle the response from the printer after sending a print job.
+    */
     epsonServerDirectPrintNotification(data) {
-        console.log(data);
-        debugger;
+        if (this.pendingPrintJobResolver) {
+            this.pendingPrintJobResolver(data);  // Resolves the promise in sendPrintingJobServerDirectPrint
+            this.pendingPrintJobResolver = null;
+        }
     }
 
     async sendPrintingJobServerDirectPrint(img) {
         console.debug('Sending print job to Epson Server Direct Print printer');
-        const res = await rpc(`/pos_epson_printer/epson_server_direct_print/${this.posConfigId}/add_receipt_to_print_queue`, {
-            pos_config_id: this.posConfigId,
-            receipt_to_print: img,
-        })
-        return res;
+
+        // Create a Promise and save its resolver
+        const responsePromise = new Promise((resolve, reject) => {
+            this.pendingPrintJobResolver = resolve;
+            // You could also handle timeout or rejection logic here if needed
+        });
+
+        try {
+            await rpc(`/pos_epson_printer/epson_server_direct_print/${this.posConfigId}/add_receipt_to_print_queue`, {
+                pos_config_id: this.posConfigId,
+                receipt_to_print: img,
+            })
+        } catch {
+            // Failed to contact backend to add receipt to print queue
+            this.pendingPrintJobResolver = null;
+            return {
+                result: false,
+                canRetry: true,
+                errorCode: ERROR_CODE_REQUEST_BACKEND,
+            };
+        }
+
+        // Wait for websocket notification to resolve
+        const finalResponse = await responsePromise;
+        return {
+            result: finalResponse["success"] === "true",
+            errorCode: finalResponse["errorCode"],
+            status: 0,
+            canRetry: true,
+        };
     }
 
     /**
@@ -246,6 +275,8 @@ export class EpsonPrinter extends BasePrinter {
             );
         } else if (errorCode === ERROR_CODE_PRINTER_NOT_REACHABLE) {
             message = _t("The printer is not reachable.");
+        } else if (errorCode === ERROR_CODE_REQUEST_BACKEND) {
+            message = _t("Failed to add receipt to print queue. Please check your internet connection and try again.");
         } else if (errorCode === "EPTR_COVER_OPEN") {
             message = _t("Printer cover is open. Please close it and try again!");
         } else if (

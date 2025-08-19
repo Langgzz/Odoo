@@ -231,6 +231,13 @@ class PosConfig(models.Model):
             'records': records
         })
 
+    def notify_epson_server_direct_print_result(self, print_result):
+        """
+        Notify pos config about the result of a print job via websocket.
+        :param print_result: dict containing the result of the print job, e.g. {'status': 'success', 'message': 'Print job completed successfully'}
+        """
+        self._notify('EPSON', print_result)
+
     def read_config_open_orders(self, domain, record_ids=[]):
         delete_record_ids = {}
         dynamic_records = {}
