@@ -396,3 +396,36 @@ class TestHrVersion(TransactionCase):
         self.assertFalse(fields_without_group, "Inconsistency between some employee fields and version ones (those employees fields should have the same groups than related one in version")
         self.assertFalse(fields_without_related, "Some employee fields have the same name than the version ones but they are not related")
         self.assertFalse(fields_readonly, "(Readonly) Inconsistency between some employee fields and version ones, the both fields (in version and employee) have to be readonly or editable")
+
+    def test_hr_version_fields_tracking(self):
+        tracking_blacklist = {
+            'id', 'create_date', 'write_date', 'create_uid', 'write_uid', '__last_update',
+            'display_name', 'member_of_department', 'work_location_name', 'work_location_type',
+            'date_start', 'date_end', 'is_current', 'is_past', 'is_future',
+            'is_in_contract', 'active_employee', 'currency_id', 'contract_wage',
+            'company_country_id', 'country_code', 'is_flexible', 'is_fully_flexible',
+            'tz', 'job_title',
+            'activity_ids', 'message_follower_ids', 'message_partner_ids', 'message_ids', 'website_message_ids',
+            'template_warning',
+            'rating_ids',
+        }
+
+        hr_version_model = self.env['hr.version']
+        fields_without_tracking = []
+
+        for field_name, field in hr_version_model._fields.items():
+            if field_name in tracking_blacklist:
+                continue
+            if field.compute and not field.inverse:
+                continue
+            if field.related:
+                continue
+            if hasattr(field, 'store') and field.store is False:
+                continue
+            if not (hasattr(field, 'tracking') and field.tracking):
+                fields_without_tracking.append(field_name)
+
+        self.assertFalse(
+            fields_without_tracking,
+            f"The following hr.version fields should have tracking=True: {fields_without_tracking}"
+        )
