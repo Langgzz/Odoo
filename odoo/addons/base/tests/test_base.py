@@ -198,6 +198,27 @@ class TestParentStore(TransactionCase):
 class TestGroups(TransactionCase):
 
     def test_res_groups_fullname_search(self):
+
+        def create_group(name, xid, privilege_id=None):
+            test_group = self.env['res.groups'].create({
+                'name': name,
+                'privilege_id': privilege_id,
+            })
+            self.env["ir.model.data"].create({
+                "module": "base",
+                "name": xid,
+                "model": "res.groups",
+                "res_id": test_group.id,
+            })
+
+        monkey = self.env['res.groups.privilege'].create({
+            'name': 'Monkey',
+        })
+        create_group('Banana', 'test_monkey_banana', monkey.id)
+        create_group('Stuff', 'test_monkey_stuff', monkey.id)
+        create_group('Administrator', 'test_monkey_administrator', monkey.id)
+        create_group('Donky Monkey', 'test_donky')
+
         all_groups = self.env['res.groups'].search([])
 
         groups = all_groups.search([('full_name', 'like', 'Sale')])
@@ -208,9 +229,9 @@ class TestGroups(TransactionCase):
         self.assertItemsEqual(groups.ids, [g.id for g in all_groups if 'Master Data' in g.full_name],
                               "did not match search for 'Master Data'")
 
-        groups = all_groups.search([('full_name', 'like', 'Sales /')])
-        self.assertItemsEqual(groups.ids, [g.id for g in all_groups if 'Sales /' in g.full_name],
-                              "did not match search for 'Sales /'")
+        groups = all_groups.search([('full_name', 'like', 'Monkey /')])
+        self.assertItemsEqual([(g.id, g.full_name) for g in groups], [(g.id, g.full_name) for g in all_groups if 'Monkey /' in g.full_name],
+                              "did not match search for 'Monkey /'")
 
         groups = all_groups.search([('full_name', 'in', ['Creation'])])
         self.assertItemsEqual(groups.mapped('full_name'), ['Contact / Creation'])
@@ -222,7 +243,7 @@ class TestGroups(TransactionCase):
         self.assertItemsEqual(groups.mapped('full_name'), [g.full_name for g in all_groups if 'Admin' in g.full_name])
 
         groups = all_groups.search([('full_name', 'not like', 'Role /')])
-        self.assertItemsEqual(groups.mapped('full_name'), [g.full_name for g in all_groups if 'Role' not in g.full_name])
+        self.assertItemsEqual(groups.mapped('full_name'), [g.full_name for g in all_groups if 'Role /' not in g.full_name])
 
         groups = all_groups.search([('full_name', '=', False)])
         self.assertFalse(groups)

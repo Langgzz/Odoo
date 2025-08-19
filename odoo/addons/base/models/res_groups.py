@@ -137,14 +137,25 @@ class ResGroups(models.Model):
         for group in operand:
             if not group:
                 continue
-            values = [v for v in group.split('/') if v]
-            group_name = values.pop().strip() if values else ''
-            privilege_name = '/'.join(values).strip() if values else group_name
-            group_domain = Domain('name', operator, [group_name] if lst else group_name)
-            privilege_ids = self.env['res.groups.privilege'].sudo()._search(
-                Domain('name', operator, [privilege_name] if lst else privilege_name))
-            privilege_domain = Domain('privilege_id', 'in', privilege_ids)
-            where_domains.append(group_domain | privilege_domain)
+            domain = Domain('name', operator, [group] if lst else group)
+
+            if '/' in group:
+                privilege_name, _, group_name = group.partition('/')
+                group_name = group_name.strip()
+                privilege_name = privilege_name.strip()
+            else:
+                privilege_name = group
+                group_name = None
+
+            if privilege_name:
+                privilege_ids = self.env['res.groups.privilege'].sudo()._search(
+                    Domain('name', operator, [privilege_name] if lst else privilege_name))
+                if group_name:
+                    domain |= Domain('name', operator, [group] if lst else group) & Domain('privilege_id', 'in', privilege_ids)
+                else:
+                    domain |= Domain('privilege_id', 'in', privilege_ids)
+
+            where_domains.append(domain)
 
         return Domain.OR(where_domains)
 
