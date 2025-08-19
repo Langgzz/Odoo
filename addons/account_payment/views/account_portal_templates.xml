@@ -161,7 +161,7 @@
                                 <t t-call="payment.summary_item">
                                     <t t-set="name" t-value="'reference_full' if not use_next_amount_to_pay else 'reference_installment'"/>
                                     <t t-set="label">Reference</t>
-                                    <t t-set="value" t-value="next_payment_reference"/>
+                                    <t t-set="value" t-value="invoice_name if not use_next_amount_to_pay else next_payment_reference"/>
                                     <t t-set="include_separator" t-value="True"/>
                                 </t>
                             </div>
