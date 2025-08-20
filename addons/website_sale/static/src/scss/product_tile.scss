@@ -309,9 +309,6 @@
             align-items: center;
             justify-content: center;
 
-            &:where(:not(.o_wsale_product_btn_primary)) {
-                aspect-ratio: var(--o-wsale-card-btn-aspect-ratio);
-            }
             &:where(.o_wsale_product_btn_primary) {
                 display: var(--o-wsale-card-btn-submit-display, none);
                 order: var(--o-wsale-card-btn-submit-order);
@@ -346,20 +343,21 @@
         display: var(--o-wsale-card-btn-label-display);
     }
     .o_carousel_product_remove {
-        @include o-position-absolute(7%, 50%);
-        transform: translateX(50%);
-        display: inline-flex;
-        aspect-ratio: 1;
-        align-items: center;
-        justify-content: center;
-        transition: none;
+        --btn-padding-x: .7rem; // To match the default value from on hover buttons option
 
-        --btn-hover-color: #{$danger};
-        --btn-hover-border-color: #{$danger};
-        --btn-padding-x: #{map-get($spacers, 1)};
-    }
-    &:where(:not(:hover)):where(:not(:focus-visible)) .o_carousel_product_remove {
-        display: none;
+        --o-wsale-wishlist-card-offset-top: calc(var(--o-wsale-card-offset-top) + var(--btn-padding-y));
+        --o-wsale-wishlist-card-offset-x: calc(var(--o-wsale-card-offset-x) + var(--btn-padding-x));
+
+        --o-wsale-wishlist-btn-offset-top-default: calc(var(--o-wsale-card-border-radius, 0px) * 0.1 + var(--btn-padding-y));
+        --o-wsale-wishlist-btn-offset-end-default: calc(var(--o-wsale-card-border-radius, 0px) * 0.2 + var(--btn-padding-x));
+
+        @include o-position-absolute(
+            $top: var(--o-wsale-wishlist-card-offset-top, var(--o-wsale-wishlist-btn-offset-top-default)),
+            $right: var(--o-wsale-wishlist-card-offset-x, var(--o-wsale-wishlist-btn-offset-end-default))
+        );
+        @include o-wsale-card-btn-design-subtle($body-bg, $body-color);
+        aspect-ratio: 1;
+
     }
 }
 
@@ -1070,7 +1068,7 @@ $_wsale_products_roundness_map: (
             .o_wsale_product_action_row {
                 display: flex;
                 gap: map-get($spacers, 2);
-                transform: translateX(var(--o-wsale-card-offset-x));
+                transform: translateX(var(--o-wsale-card-offset-x)) translateY(calc(var(--o-wsale-card-offset-top) * -1));
 
                 .btn {
                     opacity: 0;
@@ -1096,16 +1094,12 @@ $_wsale_products_roundness_map: (
                 }
                 .o_wsale_product_action_row .btn {
                     opacity: 1;
-                    transform: translate(0, (map-get($spacers, 2) * -1));
+                    transform: translate(0, 0);
                     transition: transform .15s ease-out, opacity .35s ease-out;
 
                     &.o_add_compare {
                         transition-delay: .1s;
                     }
-                }
-
-                &.o_has_variations .o_wsale_product_action_row .btn {
-                    transform: translate(0, 0);
                 }
             }
         }
