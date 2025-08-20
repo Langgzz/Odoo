@@ -2,7 +2,7 @@
 
 from odoo import api, fields, models
 from odoo.fields import Domain
-from odoo.tools import SQL
+from odoo.tools import email_normalize, single_email_re, SQL
 from odoo.addons.mail.tools.discuss import Store
 from odoo.exceptions import AccessError
 
@@ -31,12 +31,34 @@ class ResPartner(models.Model):
     @api.model
     def search_for_channel_invite(self, search_term, channel_id=None, limit=30):
         """Returns partners matching search_term that can be invited to a channel.
-        If the channel_id is specified, only partners that can actually be invited to the channel
-        are returned (not already members, and in accordance to the channel configuration).
+
+        - If `channel_id` is specified, only partners that can actually be invited to the channel
+          are returned (not already members, and in accordance to the channel configuration).
+
+        - If no matching partners are found and the search term is a valid email address,
+          then the method may return `selectable_email` as a fallback direct email invite, provided that
+          the channel allows invites by email.
+
         """
         store = Store()
         count = self._search_for_channel_invite(store, search_term, channel_id, limit)
-        return {"count": count, "data": store.get_result()}
+        selectable_email = None
+        if count == 0 and single_email_re.match(search_term):
+            email = email_normalize(search_term)
+            channel = self.env["discuss.channel"].search([("id", "=", int(channel_id))])
+            member_domain = Domain([("channel_id", "=", channel.id)])
+            member_domain &= Domain([("guest_id.email", "=", email)]) | Domain(
+                [("partner_id.email", "=", email)]
+            )
+            if channel._allow_invite_by_email() and not self.env[
+                "discuss.channel.member"
+            ].search_count(member_domain):
+                selectable_email = email
+        return {
+            "count": count,
+            "selectable_email": selectable_email,
+            "data": store.get_result(),
+        }
 
     @api.readonly
     @api.model

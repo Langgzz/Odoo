@@ -19,6 +19,9 @@ patch(DiscussClientAction.prototype, {
                 `/discuss/channel/${this.store.discuss_public_thread.id}${browser.location.search}`
             );
         }
+        const url = new URL(browser.location.href);
+        url.searchParams.delete("guest_email");
+        browser.history.replaceState(browser.history.state, null, url.toString());
         browser.addEventListener("popstate", () => this.restoreDiscussThread(this.props));
     },
     getActiveId() {
