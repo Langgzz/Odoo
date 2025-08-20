@@ -39,8 +39,6 @@
             position: absolute;
             top: -9999px;
             left: -9999px;
-            width: max-content;
-            height: max-content;
             visibility: hidden;
             pointer-events: none;
         "/>

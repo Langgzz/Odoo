@@ -1621,6 +1621,10 @@ function _computeStyleAndSpecificityOnRules(cssRules) {
                     style,
                     specificity: _computeSpecificity(cssRule.selector),
                 });
+            } else {
+                Object.assign(cssRule, {
+                    specificity: 0,
+                });
             }
         }
     }
