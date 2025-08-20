@@ -332,6 +332,10 @@ class TestPartner(TransactionCaseWithUserDemo):
 
         self.assertEqual(child_contact.with_context(lang='fr_FR').display_name, 'Parent, Autre adresse')
 
+    def test_all_partner_category_name(self):
+        self.env['res.partner.category'].create({'name': 'lovely'})
+        self.assertEqual(len(self.env['res.partner.category'].name_search(limit=1)), 1)
+
 
 @tagged('res_partner')
 class TestPartnerAddressCompany(TransactionCase):
