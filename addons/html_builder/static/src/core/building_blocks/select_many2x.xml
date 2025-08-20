@@ -14,7 +14,12 @@
         searchClass="'o-hb-selectMany2x-search-input'"
         togglerClass="'o-hb-selectMany2X-toggle btn-secondary'"
     >
-        <t t-out="props.message"/>
+        <t t-if="props.selected.length and props.selected[0].id === 0">
+            <t t-out="props.null_text"/>
+        </t>
+        <t t-else="">
+            <t t-out="props.message"/>
+        </t>
         <t t-set-slot="bottomArea" t-slot-scope="select">
             <a
                 t-if="state.hasMore"

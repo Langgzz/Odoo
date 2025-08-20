@@ -38,6 +38,7 @@ export class SelectMany2X extends Component {
         closeOnEnterKey: { type: Boolean, optional: true },
         message: { type: String, optional: true },
         create: { type: Function, optional: true },
+        null_text: { type: String, optional: true },
     };
     static defaultProps = {
         fields: [],
@@ -45,6 +46,7 @@ export class SelectMany2X extends Component {
         limit: 5,
         closeOnEnterKey: true,
         message: _t("Choose a record..."),
+        null_text: _t("Remote"),
     };
     static components = { SelectMenu, SelectMany2XCreate };
 
@@ -77,11 +79,15 @@ export class SelectMany2X extends Component {
             limit: this.state.limit + 1,
         });
         this.state.hasMore = tuples.length > this.state.limit;
-        this.state.searchResults = await this.cachedModel.ormRead(
+        let results = await this.cachedModel.ormRead(
             this.props.model,
             tuples.slice(0, this.state.limit).map(([id, _name]) => id),
             [...new Set(this.props.fields).add("display_name").add("name")]
         );
+        if (this.props.null_text && !results.some(r => r.name === this.props.null_text)) {
+        results.unshift({ id: 0, name: this.props.null_text, display_name: this.props.null_text});
+        }
+        this.state.searchResults = results;
     }
     filteredSearchResult() {
         const selectedIds = new Set(this.props.selected.map((e) => e.id));
