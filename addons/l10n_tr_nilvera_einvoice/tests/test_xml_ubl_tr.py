@@ -13,6 +13,7 @@ class TestUBLTR(AccountTestInvoicingCommon):
     @freeze_time('2025-03-05')
     def setUpClass(cls):
         super().setUpClass()
+        cls._skip_test_l10n_tr_nilvera_einvoice_extended()
 
         cls.company_data['company'].partner_id.write({
             'vat': '3297552117',
@@ -24,7 +25,7 @@ class TestUBLTR(AccountTestInvoicingCommon):
             'email': 'info@company.trexample.com',
             'phone': '+90 501 234 56 78',
             'ref': 'Ulus',
-            'bank_ids': [(0, 0, {'acc_number': 'TR0123456789'})],
+            'bank_ids': [Command.Create({'acc_number': 'TR0123456789'})],
         })
 
         cls.partner_1 = cls.env['res.partner'].create({
@@ -37,7 +38,7 @@ class TestUBLTR(AccountTestInvoicingCommon):
             'country_id': cls.env.ref('base.tr').id,
             'email': 'info@tr_partner.com',
             'phone': '+90 509 876 54 32',
-            'bank_ids': [(0, 0, {'acc_number': 'TR9876543210'})],
+            'bank_ids': [Command.Create({'acc_number': 'TR9876543210'})],
             'invoice_edi_format': 'ubl_tr',
             'ref': 'Ulus',
             'l10n_tr_nilvera_customer_status': 'einvoice',  # Pretend that the customer status has been checked
@@ -78,8 +79,11 @@ class TestUBLTR(AccountTestInvoicingCommon):
             **kwargs,
         })
         invoice.action_post()
-        generated_xml = self.env['account.edi.xml.ubl.tr']._export_invoice(invoice)[0]
-        return generated_xml
+        return self.env['account.edi.xml.ubl.tr']._export_invoice(invoice)[0]
+
+    def _skip_test_l10n_tr_nilvera_einvoice_extended(self):
+        if self.env['ir.module.module'].search([('name', '=', 'l10n_tr_nilvera_einvoice_extended')]).state == 'installed':
+            self.skipTest("This test won't work if l10n_tr_nilvera_einvoice_extended is installed since it adds new nodes to the XML reports.")
 
     def test_xml_invoice_einvoice(self):
         with freeze_time('2025-03-05'):
@@ -128,7 +132,4 @@ class TestUBLTR(AccountTestInvoicingCommon):
         with file_open('l10n_tr_nilvera_einvoice/tests/expected_xmls/invoice_earchive_multicurrency.xml', 'rb') as expected_xml_file:
             expected_xml = expected_xml_file.read()
 
-        self.assertXmlTreeEqual(
-            self.get_xml_tree_from_string(generated_xml),
-            self.get_xml_tree_from_string(expected_xml)
-        )
+        self.assertXmlTreeEqual(self.get_xml_tree_from_string(generated_xml),self.get_xml_tree_from_string(expected_xml))
