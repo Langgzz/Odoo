@@ -17,7 +17,7 @@
                         </group>
                     </xpath>
                     <xpath expr="//page[@name='usage']" position="attributes">
-                        <attribute name="invisible" add="state != 'code' or context.get('is_modal')" separator="and"/>
+                        <attribute name="invisible" add="(state != 'code' or context.get('is_modal'))" separator="and"/>
                     </xpath>
                 </data>
             </field>
