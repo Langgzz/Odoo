@@ -8,16 +8,14 @@ import {
     TranslatorInfoDialog,
 } from "../translation_components/translatorInfoDialog";
 
-export const translationSavableSelector =
-    "[data-oe-translation-source-sha], " +
-    "[data-oe-model][data-oe-id][data-oe-field], " +
+export const translationAttributeSelector =
     '[placeholder*="data-oe-translation-source-sha="], ' +
     '[title*="data-oe-translation-source-sha="], ' +
     '[value*="data-oe-translation-source-sha="], ' +
     '[alt*="data-oe-translation-source-sha="]';
 
-export function getTranslationEditableEls(rootEl) {
-    const translationSavableEls = rootEl.querySelectorAll(translationSavableSelector);
+export function getTranslationAttributeEls(rootEl) {
+    const translationSavableEls = rootEl.querySelectorAll(translationAttributeSelector);
     const textAreaEls = Array.from(rootEl.querySelectorAll("textarea")).find((el) =>
         el.textContent.includes("data-oe-translation-source-sha")
     );
@@ -31,18 +29,13 @@ export function getTranslationEditableEls(rootEl) {
  */
 function findOEditable(containerEl) {
     const isOEditable = (node) => {
-        while (node) {
-            if (node.className && typeof node.className === "string") {
-                if (node.className.includes("o_not_editable")) {
-                    return false;
-                }
-                if (node.className.includes("o_editable")) {
-                    return true;
-                }
-            }
-            node = node.parentNode;
+        const closestEditableOrNotEditable = node.closest(
+            "[class*='o_editable'], [class*='o_not_editable']"
+        );
+        if (!closestEditableOrNotEditable) {
+            return false;
         }
-        return false;
+        return !closestEditableOrNotEditable.className.includes("o_not_editable");
     };
     const allDescendantEls = containerEl.querySelectorAll("*");
     return Array.from(allDescendantEls).filter(isOEditable);
@@ -56,14 +49,12 @@ export class TranslationPlugin extends Plugin {
         clean_for_save_handlers: this.cleanForSave.bind(this),
         get_dirty_els: this.getDirtyTranslations.bind(this),
         after_setup_editor_handlers: () => {
-            const translationSavableEls = getTranslationEditableEls(
+            const translationSavableEls = getTranslationAttributeEls(
                 this.services.website.pageDocument
             );
-            for (const translationSavableEl of translationSavableEls) {
-                if (!translationSavableEl.hasAttribute("data-oe-readonly")) {
-                    translationSavableEl.classList.add("o_editable");
-                }
-            }
+            translationSavableEls.map((translationSavableEl) =>
+                translationSavableEl.classList.add("o_editable_attribute")
+            );
             this.setupServicesIfNotSet();
             this.prepareTranslation();
             return true;
@@ -111,9 +102,12 @@ export class TranslationPlugin extends Plugin {
         }
 
         // Apply data-oe-readonly on nested data
-        const translationSavableEls = getTranslationEditableEls(this.websiteService.pageDocument);
+        const translatableElSelector = ".o_editable, .o_editable_attribute";
+        const translationSavableEls = [
+            ...this.websiteService.pageDocument.querySelectorAll(translatableElSelector),
+        ];
         for (const translationSavableEl of translationSavableEls) {
-            if (getTranslationEditableEls(translationSavableEl).length) {
+            if (translationSavableEl.querySelectorAll(translatableElSelector).length) {
                 translationSavableEl.setAttribute("data-oe-readonly", "true");
                 translationSavableEl.removeAttribute("contenteditable");
             }
