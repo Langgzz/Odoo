@@ -12,9 +12,15 @@ import { debounce, useThrottleForAnimation } from "@web/core/utils/timing";
 
 import { Component, onMounted, onWillUpdateProps, useExternalListener, useRef } from "@odoo/owl";
 
+<<<<<<< 6ca957f1c74a203faabb903d4ce044861e80c431
 const ARROW_KEYS = ["arrowup", "arrowdown", "arrowleft", "arrowright"];
 const SLIDER_KEYS = [...ARROW_KEYS, "pageup", "pagedown", "home", "end"];
 
+||||||| cc45e09fc448f7b8d7d3a9c2ccd73f14bbd2f7bd
+=======
+const DEFAULT_COLOR = "#FF0000";
+
+>>>>>>> 94e1d50e130e1a83bad79d5055ab21268e936b4a
 export class CustomColorPicker extends Component {
     static template = "web.CustomColorPicker";
     static props = {
@@ -30,7 +36,7 @@ export class CustomColorPicker extends Component {
     };
     static defaultProps = {
         document: window.document,
-        defaultColor: "#FF0000",
+        defaultColor: DEFAULT_COLOR,
         noTransparency: false,
         stopClickPropagation: false,
         onColorSelect: () => {},
@@ -89,7 +95,8 @@ export class CustomColorPicker extends Component {
             const defaultCssColor = this.props.selectedColor
                 ? this.props.selectedColor
                 : this.props.defaultColor;
-            const rgba = convertCSSColorToRgba(defaultCssColor) || convertCSSColorToRgba("#FF0000");
+            const rgba =
+                convertCSSColorToRgba(defaultCssColor) || convertCSSColorToRgba(DEFAULT_COLOR);
             if (rgba) {
                 this._updateRgba(rgba.red, rgba.green, rgba.blue, rgba.opacity);
             }

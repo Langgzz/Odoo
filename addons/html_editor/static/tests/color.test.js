@@ -382,6 +382,15 @@ test("should apply text color whithout interrupting gradient background color on
             '<p><font style="background-image: linear-gradient(135deg, rgb(214, 255, 127) 0%, rgb(0, 179, 204) 100%);">ab<font style="color: rgb(255, 0, 0);">[ca]</font>bc</font></p>',
     });
 });
+test("should apply text color whithout interrupting gradient background color on fully selected gradient", async () => {
+    await testEditor({
+        contentBefore:
+            '<p><font style="background-image: linear-gradient(135deg, rgb(214, 255, 127) 0%, rgb(0, 179, 204) 100%);">[abcde]</font></p>',
+        stepFunction: setColor("rgb(255, 0, 0)", "color"),
+        contentAfter:
+            '<p><font style="background-image: linear-gradient(135deg, rgb(214, 255, 127) 0%, rgb(0, 179, 204) 100%);"><font style="color: rgb(255, 0, 0);">[abcde]</font></font></p>',
+    });
+});
 test("should apply background color whithout interrupting gradient text color on selected text", async () => {
     await testEditor({
         contentBefore:
@@ -389,6 +398,15 @@ test("should apply background color whithout interrupting gradient text color on
         stepFunction: setColor("rgb(255, 0, 0)", "backgroundColor"),
         contentAfter:
             '<p><font class="text-gradient" style="background-image: linear-gradient(135deg, rgb(214, 255, 127) 0%, rgb(0, 179, 204) 100%);">ab<font style="background-image: none; background-color: rgb(255, 0, 0);">[ca]</font>bc</font></p>',
+    });
+});
+test("should apply background color whithout interrupting gradient text color on fully selected gradient", async () => {
+    await testEditor({
+        contentBefore:
+            '<p><font class="text-gradient" style="background-image: linear-gradient(135deg, rgb(214, 255, 127) 0%, rgb(0, 179, 204) 100%);">[abcde]</font></p>',
+        stepFunction: setColor("rgb(255, 0, 0)", "backgroundColor"),
+        contentAfter:
+            '<p><font class="text-gradient" style="background-image: linear-gradient(135deg, rgb(214, 255, 127) 0%, rgb(0, 179, 204) 100%);"><font style="background-color: rgb(255, 0, 0);">[abcde]</font></font></p>',
     });
 });
 test("should apply background color whithout interrupting gradient background color on selected text", async () => {
@@ -514,6 +532,7 @@ test("should apply gradient text color on selected text", async () => {
             '<div style="background-image:none"><p><font class="text-gradient" style="background-image: linear-gradient(135deg, rgb(255, 174, 127) 0%, rgb(109, 204, 0) 100%);">[ab<strong>cd</strong>ef]</font></p></div>',
     });
 });
+<<<<<<< 6ca957f1c74a203faabb903d4ce044861e80c431
 
 test("should merge adjacent font with the same text color when mutations common root is <font>", async () => {
     // This test should not execute clean for save as the bug will no longer exists
@@ -808,3 +827,22 @@ describe("colorElement", () => {
         });
     });
 });
+||||||| cc45e09fc448f7b8d7d3a9c2ccd73f14bbd2f7bd
+=======
+test("should remove text gradient and apply new text color if gradient is fully selected", async () => {
+    await testEditor({
+        contentBefore:
+            '<p><font style="background-image: linear-gradient(135deg, rgb(255, 174, 127) 0%, rgb(109, 204, 0) 100%);" class="text-gradient">[abcd]</font></p>',
+        stepFunction: setColor("#ff0000", "color"),
+        contentAfter: '<p><font style="color: rgb(255, 0, 0);">[abcd]</font></p>',
+    });
+});
+test("should remove background gradient and apply new background color if gradient is fully selected", async () => {
+    await testEditor({
+        contentBefore:
+            '<p><font style="background-image: linear-gradient(135deg, rgb(255, 174, 127) 0%, rgb(109, 204, 0) 100%);">[abcd]</font></p>',
+        stepFunction: setColor("#ff0000", "backgroundColor"),
+        contentAfter: '<p><font style="background-color: rgb(255, 0, 0);">[abcd]</font></p>',
+    });
+});
+>>>>>>> 94e1d50e130e1a83bad79d5055ab21268e936b4a
