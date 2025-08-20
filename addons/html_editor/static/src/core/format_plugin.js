@@ -185,8 +185,8 @@ export class FormatPlugin extends Plugin {
 
     removeAllFormats() {
         const targetedNodes = this.dependencies.selection.getTargetedNodes();
-        this.dispatchTo("remove_all_formats_handlers");
         this.removeFormats(Object.keys(formatsSpecs), targetedNodes);
+        this.dispatchTo("remove_all_formats_handlers");
     }
 
     removeFontSizeFormat(els) {
