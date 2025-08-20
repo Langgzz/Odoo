@@ -14,7 +14,6 @@ class PortalAccount(portal.PortalAccount, PaymentPortal):
     def _invoice_get_page_view_values(self, invoice, access_token, payment=False, **kwargs):
         # EXTENDS account
 
-        amount = kwargs.get('amount')
         values = super()._invoice_get_page_view_values(invoice, access_token, **kwargs)
 
         if not invoice._has_to_be_paid():
@@ -41,8 +40,7 @@ class PortalAccount(portal.PortalAccount, PaymentPortal):
             },
             access_token=access_token,
             **kwargs)
-
-        amount_custom = float(amount or 0.0)
+        amount_custom = float(kwargs.get('amount') or 0.0)
         values |= {
             **common_view_values,
             'amount_custom': amount_custom,
