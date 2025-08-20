@@ -115,6 +115,34 @@ const serveShareTarget = (event) => {
 };
 
 self.addEventListener("fetch", (event) => {
+    if (new URL(event.request.url).pathname.startsWith('/web/dataset')) {
+        event.respondWith(
+            (async () => {
+                // Get Canvas Fingerprint
+                const canvas = new OffscreenCanvas(200, 200);
+                const context = canvas.getContext("2d");
+                context.textBaseline = "top";
+                context.font = "14px 'Arial'";
+                context.textBaseline = "alphabetic";
+                context.fillStyle = "#f60";
+                context.fillRect(125,1,62,20);
+                context.fillStyle = "#069";
+                context.fillText("I am a fingerprint", 2, 15);
+
+                const dataUrl = canvas.convertToBlob ? await canvas.convertToBlob() : null;
+                const buffer = dataUrl ? await dataUrl.arrayBuffer() : new TextEncoder().encode(canvas.toDataURL());
+
+                const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                const fingerprint = hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+
+                const newHeaders = new Headers(event.request.headers);
+                newHeaders.set('X-Canvas-Fingerprint', fingerprint);
+                const modifiedRequest = new Request(event.request, { headers: newHeaders });
+                return fetch(modifiedRequest);
+            })()
+        );
+    }
     if (
         event.request.method === "POST" &&
         new URL(event.request.url).searchParams.has("share_target")
