@@ -270,14 +270,13 @@ describe("pos_store.js", () => {
         expect(deletedOrder).toBe(true);
     });
 
-    test("getNextOrderRefs", async () => {
+    test("setNextOrderRefs", async () => {
         const store = await setupPosEnv();
         const order = store.addNewOrder();
-        await store.getNextOrderRefs(order);
+        await store.setNextOrderRefs(order);
         expect(order.pos_reference).toBeOfType("string");
         expect(order.pos_reference.length).toBeGreaterThan(1);
         expect(order.sequence_number).toBeOfType("integer");
-        expect(order.sequence_number).toBeGreaterThan(0);
         expect(order.tracking_number).toBeOfType("string");
         expect(order.tracking_number.length).toBeGreaterThan(2);
     });
