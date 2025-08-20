@@ -4,11 +4,11 @@ import logging
 import pprint
 from datetime import timedelta
 
+from werkzeug.exceptions import Forbidden
+
 from odoo import _, fields
 from odoo.exceptions import ValidationError
 from odoo.http import Controller, request, route
-
-from odoo.addons.payment import utils as payment_utils
 
 _logger = logging.getLogger(__name__)
 
@@ -40,7 +40,9 @@ class MercadoPagoController(Controller):
             ))
 
         # Verify the CSRF token.
-        payment_utils.check_csrf_token(csrf_token)
+        if not request.validate_csrf(csrf_token):
+            _logger.warning("CSRF token verification failed.")
+            raise Forbidden()
 
         # get the access token using authorization_token
         # Request and set the OAuth tokens on the provider.

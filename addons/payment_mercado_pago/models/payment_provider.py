@@ -2,10 +2,11 @@
 
 import json
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from odoo import _, api, fields, models
 from odoo.exceptions import RedirectWarning
-from odoo.tools import urls
+from odoo.tools.urls import urljoin
 
 from odoo.addons.payment import utils as payment_utils
 from odoo.addons.payment.const import REPORT_REASONS_MAPPING
@@ -91,11 +92,12 @@ class PaymentProvider(models.Model):
                 _("Other Payment Providers"),
             )
 
-        url = const.OAUTH_URL
-        authorization_url = self._get_oauth_url(
-            proxy_url=url,
-            return_endpoint=MercadoPagoController.OAUTH_RETURN_URL
-        )
+        params = {
+            'return_url': urljoin(self.get_base_url(), MercadoPagoController.OAUTH_RETURN_URL),
+            'provider_id': self.id,
+            'csrf_token': request.csrf_token(),
+        }
+        authorization_url = f'{const.OAUTH_URL}/authorize?{urlencode(params)}'
         return {
             'type': 'ir.actions.act_url',
             'url': authorization_url,
@@ -178,7 +180,7 @@ class PaymentProvider(models.Model):
             return super()._build_request_url(endpoint, is_proxy_request=is_proxy_request, **kwargs)
         if is_proxy_request:
             return f'{const.OAUTH_URL}{endpoint}'
-        return urls.urljoin('https://api.mercadopago.com', endpoint)
+        return urljoin('https://api.mercadopago.com', endpoint)
 
     def _build_request_headers(self, method, *args, idempotency_key=None, is_proxy_request=False, **kwargs):
         """Override of `payment` to build the request headers."""

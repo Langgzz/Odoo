@@ -4,9 +4,11 @@ import hashlib
 import hmac
 import uuid
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from odoo import _, api, fields, models
 from odoo.exceptions import RedirectWarning, ValidationError
+from odoo.http import request
 
 from odoo.addons.payment.logging import get_payment_logger
 from odoo.addons.payment_razorpay import const
@@ -103,7 +105,7 @@ class PaymentProvider(models.Model):
         if self.code != 'razorpay':
             return super().action_start_onboarding(menu_id=menu_id)
 
-        if self.company_id.currency_id.name not in const.SUPPORTED_CURRENCIES: #TODO ANKO the error message should refer to currency
+        if self.company_id.currency_id.name not in const.SUPPORTED_CURRENCIES:
             raise RedirectWarning(
                 _(
                     "Razorpay is not available in your country; please use another payment"
@@ -113,10 +115,12 @@ class PaymentProvider(models.Model):
                 _("Other Payment Providers"),
             )
 
-        authorization_url = self._get_oauth_url(
-            proxy_url=const.OAUTH_URL,
-            return_endpoint=RazorpayController.OAUTH_RETURN_URL
-        )
+        params = {
+            'return_url': f'{self.get_base_url()}{RazorpayController.OAUTH_RETURN_URL}',
+            'provider_id': self.id,
+            'csrf_token': request.csrf_token(),
+        }
+        authorization_url = f'{const.OAUTH_URL}/authorize?{urlencode(params)}'
         return {
             'type': 'ir.actions.act_url',
             'url': authorization_url,

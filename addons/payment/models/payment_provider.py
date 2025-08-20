@@ -2,18 +2,16 @@
 
 import uuid
 from pprint import pformat
-from urllib.parse import urlencode
 
 import requests
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
-from odoo.http import request
-from odoo.tools.urls import urljoin
 
 from odoo.addons.payment import utils as payment_utils
 from odoo.addons.payment.const import REPORT_REASONS_MAPPING, SENSITIVE_KEYS
 from odoo.addons.payment.logging import get_payment_logger
+
 
 # Pass the possibly empty set of sensitive keys to the logger in case a provider module extends it.
 _logger = get_payment_logger(__name__, sensitive_keys=SENSITIVE_KEYS)
@@ -538,24 +536,6 @@ class PaymentProvider(models.Model):
         }
 
     # === BUSINESS METHODS === #
-
-    def _get_oauth_url(self, proxy_url, return_endpoint):
-        """ Return the OAuth URL.
-
-        :param url proxy_url: The url of proxy.
-        :param return_endpoint The return endpoint to which user should be redirected back after
-        authorization.
-        :return: Proxy OAuth URL with which OAuth request will be sent.
-        :rtype: str
-        """
-
-        return_url = urljoin(self.get_base_url(), return_endpoint)
-        params = {
-            'return_url': return_url,
-            'provider_id': self.id,
-            'csrf_token': request.csrf_token(),
-        }
-        return f'{proxy_url}/authorize?{urlencode(params)}'
 
     @api.model
     def _get_compatible_providers(
