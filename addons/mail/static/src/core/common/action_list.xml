@@ -26,7 +26,7 @@
 
 <t t-name="mail.Action">
     <t t-if="action.dropdown">
-        <Dropdown menuClass="(action.dropdownMenuClass ?? '') + ' ' + store.discussDropdownMenuClass(this)" position="action.dropdownPosition" state="dropdownState">
+        <t t-component="Dropdown" menuClass="(action.dropdownMenuClass ?? '') + ' ' + store.discussDropdownMenuClass(this)" position="action.dropdownPosition" state="dropdownState">
             <t t-call="mail.Action.main"/>
             <t t-set-slot="content">
                 <t t-if="action.dropdownTemplate" t-call="{{ action.dropdownTemplate }}">
@@ -37,21 +37,21 @@
                 </t>
                 <t t-else="">No content.</t>
             </t>
-        </Dropdown>
+        </t>
     </t>
     <t t-else="" t-call="mail.Action.main"/>
 </t>
 
 <t t-name="mail.Action.main">
-    <t t-set="btnClass" t-value="Object.entries({
+    <t t-set="btnClass" t-value="attClassObjectToString({
         [action.btnClass ?? '']: true,
         'o-mail-ActionList-button btn btn-secondary m-0 btn-group-item': true,
         'o-first': props.isFirstInGroup,
         'o-last': props.isLastInGroup,
         'o-hasBtnBg': hasBtnBg,
         'o-rounded-bubble': props.inline and !env.inComposer and !hasBtnBg,
-        'o-rounded-start-bubble': props.inline and !env.inComposer and hasBtnBg and props.isFirstInGroup,
-        'o-rounded-end-bubble': props.inline and !env.inComposer and hasBtnBg and props.isLastInGroup,
+        'o-rounded-start-bubble rounded-end-0': props.inline and !env.inComposer and hasBtnBg and props.isFirstInGroup,
+        'o-rounded-end-bubble rounded-start-0': props.inline and !env.inComposer and hasBtnBg and props.isLastInGroup,
         'rounded-circle': props.inline and env.inComposer,
         'px-1': props.inline and hasBtnBg,
         'o-inline': props.inline,
@@ -67,13 +67,16 @@
         'o-danger': action.danger,
         'o-success': action.success,
         'o-text-white bg-700 border-0 o-simulateDarkTheme': env.inDiscussCallView and store.isOdooWhiteTheme,
-    }).filter(([_, val]) => val).map(([key, _]) => key).join(' ')"/>
-    <t t-set="attrs" t-value="{ 'disabled': action.disabledCondition, 'title': action.name, 'aria-label': action.name, 'name': action.id }"/>
+    })"/>
+    <t t-set="attrs" t-value="{ 'disabled': action.disabledCondition, 'title': action.name, 'aria-label': action.name, 'name': action.id, ...(action.attrs ?? {}) }"/>
     <t t-if="action.component and action.componentCondition" t-component="action.component" t-props="action.componentProps"/>
-    <DropdownItem t-elif="props.dropdown" class="btnClass + ' d-flex align-items-center gap-1'" tag="'button'" onSelected="(ev) => action.onSelected(ev)">        
+    <DropdownItem t-elif="props.dropdown" class="btnClass + ' d-flex align-items-center gap-1'" tag="'button'" onSelected="(ev) => action.onSelected(ev)">
         <t t-call="mail.Action.content"/>
     </DropdownItem>
     <button t-else="" t-att-class="btnClass" t-att="attrs" t-on-click="(ev) => action.onSelected?.(ev)" t-att-data-hotkey="action.hotkey">
+        <t t-if="btnClass?.includes('[object')">
+            <t t-debug="1"/>
+        </t>
         <t t-call="mail.Action.content"/>
     </button>
 </t>

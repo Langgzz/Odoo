@@ -1,3 +1,5 @@
+import { CallDropdown } from "@mail/discuss/call/common/call_dropdown";
+import { attClassObjectToString } from "@mail/utils/common/format";
 import { Component, onWillUnmount, useEffect } from "@odoo/owl";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
@@ -17,17 +19,25 @@ const actionListProps = [
 class Action extends Component {
     static props = ["action", "group", "isFirstInGroup?", "isLastInGroup?", ...actionListProps];
     static defaultProps = { fw: true };
-    static components = { Action, Dropdown, DropdownItem };
+    static components = { Action, DropdownItem };
     static template = "mail.Action";
 
     get ActionList() {
         return ActionList;
     }
 
+    get Dropdown() {
+        if (this.env.inDiscussCallView) {
+            return CallDropdown;
+        }
+        return Dropdown;
+    }
+
     setup() {
         super.setup();
         this.store = useService("mail.store");
         this.ui = useService("ui");
+        this.attClassObjectToString = attClassObjectToString;
         if (this.props.action.explicitDefinition?.isMoreAction) {
             this.dropdownState = useDropdownState();
             useEffect(

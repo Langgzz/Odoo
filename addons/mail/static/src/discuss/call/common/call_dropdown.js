@@ -14,6 +14,7 @@ export class CallDropdown extends Component {
         menuClass: { type: String, optional: true },
         slots: { optional: true },
         openByDefault: { type: Boolean, optional: true },
+        state: { type: Object, optional: true },
     };
     static defaultProps = {
         position: "bottom",
