@@ -3171,3 +3171,9 @@ input[value*="data-oe-translation-source-sha"] {
     border-radius: $btn-border-radius;
     padding: $btn-padding-y $btn-padding-x;
 }
+
+// Some snippets need flex column for their columns so this will be the shared rule
+%flex-column-container {
+    display: flex;
+    flex-direction: column;
+}
