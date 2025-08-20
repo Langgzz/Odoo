@@ -202,6 +202,7 @@ registerMessageAction("copy-link", {
     condition: (component) =>
         component.message.message_type &&
         component.message.message_type !== "user_notification" &&
+        component.props.thread &&
         (!component.props.thread.access_token || component.props.thread.hasReadAccess),
     icon: "fa fa-link",
     iconLarge: "fa fa-lg fa-link",
@@ -240,6 +241,7 @@ export function useMessageActions() {
         action.setup();
     }
     const state = useState({
+        moreActions: new Map(),
         get actions() {
             const actions = transformedActions
                 .filter((action) => action.condition)
@@ -249,6 +251,28 @@ export function useMessageActions() {
                 actions.at(-1).isLast = true;
             }
             return actions;
+        },
+        /**
+         * @typedef {Object} MessageMoreActionSpecificDefinition
+         * @property {MessageAction[]|Array<MessageAction[]>} actions
+         */
+        /** @typedef {MessageActionDefinition & MessageMoreActionSpecificDefinition} MoreActionDefinition */
+        /** @param {MoreActionDefinition} [data] */
+        more(data = {}) {
+            let moreAction = state.moreActions.get(data.id);
+            if (moreAction) {
+                moreAction.explicitDefinition.actions = data.actions;
+            } else {
+                moreAction = new MessageAction(component, `more-action:${data.id}`, {
+                    ...data,
+                    dropdown: 1,
+                    icon: data?.icon ?? "oi oi-ellipsis-v",
+                    iconLarge: data?.iconLarge ?? "oi oi-ellipsis-v fa-lg",
+                    isMoreAction: true,
+                });
+                toRaw(state.moreActions).set(data.id, moreAction);
+            }
+            return moreAction;
         },
     });
     return state;
