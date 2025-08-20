@@ -1875,11 +1875,11 @@ test("failure on loading more messages should display error and prompt retry but
             res_id: channelId,
         }))
     );
-    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search_read([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMember.id], {
+    pyEnv["discuss.channel.member"].write([self_member_id.id], {
         new_message_separator: messageIds.at(-1) + 1,
     });
     onRpcBefore("/discuss/channel/messages", () => {
@@ -1914,11 +1914,11 @@ test("Retry loading more messages on failed load more messages should load more 
             res_id: channelId,
         }))
     );
-    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search_read([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMember.id], {
+    pyEnv["discuss.channel.member"].write([self_member_id.id], {
         new_message_separator: messageIds.at(-1) + 1,
     });
     onRpcBefore("/discuss/channel/messages", () => {

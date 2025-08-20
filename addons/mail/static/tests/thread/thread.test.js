@@ -66,11 +66,11 @@ test("load more messages from channel (auto-load on scroll)", async () => {
             res_id: channelId,
         });
     }
-    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search_read([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMember.id], {
+    pyEnv["discuss.channel.member"].write([self_member_id.id], {
         new_message_separator: newestMessageId + 1,
     });
     await start();
@@ -135,11 +135,11 @@ test("auto-scroll to last read message on thread load", async () => {
             })
         );
     }
-    const [selfMemberId] = pyEnv["discuss.channel.member"].search([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMemberId], {
+    pyEnv["discuss.channel.member"].write([self_member_id], {
         new_message_separator: messageIds[100],
     });
     await start();
@@ -875,11 +875,11 @@ test("Can scroll to notification", async () => {
             res_id: channelId,
         });
     }
-    const [selfMemberId] = pyEnv["discuss.channel.member"].search([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMemberId], {
+    pyEnv["discuss.channel.member"].write([self_member_id], {
         new_message_separator: lastMessageId + 1,
     });
     await start();

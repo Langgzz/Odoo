@@ -133,11 +133,13 @@ test("remove banner when opening thread at the bottom", async () => {
         model: "discuss.channel",
         res_id: channelId,
     });
-    const [selfMemberId] = pyEnv["discuss.channel.member"].search([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search([
         ["partner_id", "=", serverState.partnerId],
         ["channel_id", "=", channelId],
     ]);
-    pyEnv["discuss.channel.member"].write([selfMemberId], { new_message_separator: messageId + 1 });
+    pyEnv["discuss.channel.member"].write([self_member_id], {
+        new_message_separator: messageId + 1,
+    });
     await start();
     await openDiscuss(channelId);
     await click("[title='Expand']", { parent: [".o-mail-Message", { text: "Hello World" }] });

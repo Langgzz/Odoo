@@ -61,7 +61,8 @@ registerThreadAction("livechat-status", {
     toggle: true,
 });
 registerThreadAction("join-livechat-needing-help", {
-    condition: (comp) => comp.thread?.livechat_status === "need_help" && !comp.thread?.selfMember,
+    condition: (comp) =>
+        comp.thread?.livechat_status === "need_help" && !comp.thread?.self_member_id,
     icon: "fa fa-fw fa-sign-in",
     iconLarge: "fa fa-fw fa-lg fa-sign-in",
     name: _t("Join Chat"),

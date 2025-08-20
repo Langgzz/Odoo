@@ -54,7 +54,7 @@ test("can create a new channel", async () => {
     await contains(".o-mail-DiscussSidebar-item", { text: "abc" });
     await contains(".o-mail-Message", { count: 0 });
     const [channelId] = pyEnv["discuss.channel"].search([["name", "=", "abc"]]);
-    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+    const [self_member_id] = pyEnv["discuss.channel.member"].search_read([
         ["channel_id", "=", channelId],
         ["partner_id", "=", serverState.partnerId],
     ]);
@@ -62,11 +62,11 @@ test("can create a new channel", async () => {
         stepsAfter: [
             `/discuss/channel/messages - ${JSON.stringify({
                 channel_id: channelId,
-                fetch_params: { limit: 60, around: selfMember.new_message_separator },
+                fetch_params: { limit: 60, around: self_member_id.new_message_separator },
             })}`,
             `/discuss/channel/members - ${JSON.stringify({
                 channel_id: channelId,
-                known_member_ids: [selfMember.id],
+                known_member_ids: [self_member_id.id],
             })}`,
         ],
     });

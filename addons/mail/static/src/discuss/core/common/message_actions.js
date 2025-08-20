@@ -13,7 +13,7 @@ registerMessageAction("set-new-message-separator", {
         const thread = component.props.thread;
         return (
             thread &&
-            thread.selfMember &&
+            thread.self_member_id &&
             thread.eq(component.message.thread) &&
             !component.message.hasNewMessageSeparator &&
             component.message.persistent
@@ -25,10 +25,10 @@ registerMessageAction("set-new-message-separator", {
     /** @param {import("@mail/core/common/message").Message} component */
     onSelected: (component) => {
         const message = toRaw(component.message);
-        const selfMember = message.thread?.selfMember;
-        if (selfMember) {
-            selfMember.new_message_separator = message.id;
-            selfMember.new_message_separator_ui = selfMember.new_message_separator;
+        const self_member_id = message.thread?.self_member_id;
+        if (self_member_id) {
+            self_member_id.new_message_separator = message.id;
+            self_member_id.new_message_separator_ui = self_member_id.new_message_separator;
         }
         message.thread.markedAsUnread = true;
         rpc("/discuss/channel/set_new_message_separator", {
