@@ -154,6 +154,7 @@ const ThreadPatch = {
                 }
             },
         });
+        this.inMeeting = false;
     },
     get showCallView() {
         return !this.store.rtc.state.isFullscreen && this.rtc_session_ids.length > 0;
