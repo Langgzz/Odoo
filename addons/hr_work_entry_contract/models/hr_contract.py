@@ -100,6 +100,10 @@ class HrContract(models.Model):
             employees_by_calendar[contract.resource_calendar_id] |= contract.employee_id
         result = dict()
         for calendar, employees in employees_by_calendar.items():
+            if not calendar:
+                for employee in employees:
+                    result[employee.resource_id.id] = WorkIntervals([])
+                continue
             result.update(calendar._attendance_intervals_batch(
                 start_dt,
                 end_dt,
@@ -126,8 +130,10 @@ class HrContract(models.Model):
 
     def _get_interval_work_entry_type(self, interval):
         self.ensure_one()
-        if 'work_entry_type_id' in interval[2] and interval[2].work_entry_type_id[:1]:
-            return interval[2].work_entry_type_id[:1]
+        if 'work_entry_type_id' in interval[2]:
+            work_entry_types = interval[2].work_entry_type_id
+            if work_entry_types:
+                return work_entry_types[:1]
         return self.env['hr.work.entry.type'].browse(self._get_default_work_entry_type_id())
 
     def _get_valid_leave_intervals(self, attendances, interval):
