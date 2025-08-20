@@ -76,10 +76,11 @@ class LivechatChatbotScriptController(http.Controller):
         posted_message = next_step._process_step(discuss_channel)
         store = Store().add(posted_message)
         store.add(next_step)
+        chatbot_next_step_id = (next_step.id, posted_message.id)
         store.add_model_values(
             "ChatbotStep",
             {
-                "id": (next_step.id, posted_message.id),
+                "id": chatbot_next_step_id,
                 "isLast": next_step._is_last_step(discuss_channel),
                 "message": posted_message.id,
                 "operatorFound": next_step.is_forward_operator
@@ -100,7 +101,13 @@ class LivechatChatbotScriptController(http.Controller):
                 "thread": Store.One(discuss_channel, [], as_thread=True),
             },
         )
-        return store.get_result()
+        return {
+            "store_data": store.get_result(),
+            "chatbot_next_step_id": {
+                "scriptStep": chatbot_next_step_id[0],
+                "message": chatbot_next_step_id[1],
+            },
+        }
 
     @http.route("/chatbot/step/validate_email", type="jsonrpc", auth="public")
     @add_guest_to_context
@@ -127,4 +134,5 @@ class LivechatChatbotScriptController(http.Controller):
             result = chatbot._validate_email(last_user_message.body, discuss_channel)
             if posted_message := result.pop("posted_message"):
                 result["data"] = Store().add(posted_message).get_result()
+                result["message_id"] = posted_message.id
         return result

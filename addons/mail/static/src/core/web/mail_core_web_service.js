@@ -37,9 +37,9 @@ export class MailCoreWeb {
             }
         });
         this.busService.subscribe("mail.message/inbox", (payload, { id: notifId }) => {
-            const { "mail.message": messages = [] } = this.store.insert(payload);
+            this.store.insert(payload.store_data);
             /** @type {import("models").Message} */
-            const message = messages[0];
+            const message = this.store["mail.message"].get(payload.id);
             const inbox = this.store.inbox;
             if (notifId > inbox.counter_bus_id) {
                 inbox.counter++;

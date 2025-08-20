@@ -133,7 +133,10 @@ async function mail_attachment_upload(request) {
         DiscussVoiceMetadata.create({ attachment_id: attachmentId });
     }
     return {
-        data: new mailDataHelpers.Store(IrAttachment.browse(attachmentId)).get_result(),
+        data: {
+            attachment_id: attachmentId,
+            store_data: new mailDataHelpers.Store(IrAttachment.browse(attachmentId)).get_result(),
+        },
     };
 }
 
@@ -668,10 +671,13 @@ export async function mail_message_post(request) {
             model: thread_model,
         });
     }
-    return new mailDataHelpers.Store(
-        MailMessage.browse(messageIds[0]),
-        makeKwArgs({ for_current_user: true })
-    ).get_result();
+    return {
+        id: messageIds[0],
+        store_data: new mailDataHelpers.Store(
+            MailMessage.browse(messageIds[0]),
+            makeKwArgs({ for_current_user: true })
+        ).get_result(),
+    };
 }
 
 registerRoute("/mail/message/reaction", mail_message_reaction);

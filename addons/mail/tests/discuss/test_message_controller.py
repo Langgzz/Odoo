@@ -95,7 +95,7 @@ class TestMessageController(HttpCaseWithUserDemo):
         self.assertEqual(res2.status_code, 200)
         data1 = res2.json()["result"]
         self.assertEqual(
-            data1["ir.attachment"],
+            data1["store_data"]["ir.attachment"],
             [
                 {
                     "checksum": False,

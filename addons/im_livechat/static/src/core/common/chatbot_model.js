@@ -152,16 +152,18 @@ export class Chatbot extends Record {
             return;
         }
         if (this.steps.at(-1)?.eq(this.currentStep)) {
-            const storeData = await rpc("/chatbot/step/trigger", {
+            const res = await rpc("/chatbot/step/trigger", {
                 channel_id: this.thread.id,
                 chatbot_script_id: this.script.id,
             });
-            if (!storeData) {
+            if (!res) {
                 this.currentStep.isLast = true;
                 return;
             }
-            const { ChatbotStep: steps } = this.store.insert(storeData);
-            this.steps.push(steps[0]);
+            const { store_data: storeData, chatbot_next_step_id: chatbotNextStepId } = res;
+            this.store.insert(storeData);
+            const step = this.store.ChatbotStep.get(chatbotNextStepId);
+            this.steps.push(step);
         } else {
             const nextStepIndex = this.steps.lastIndexOf(this.currentStep) + 1;
             this.currentStep = this.steps[nextStepIndex];
@@ -273,12 +275,12 @@ export class Chatbot extends Record {
      * @returns {Promise<boolean>} Whether the script is ready to go to the next step.
      */
     async _processAnswerQuestionEmail() {
-        const { success, data } = await rpc("/chatbot/step/validate_email", {
+        const { success, data, message_id } = await rpc("/chatbot/step/validate_email", {
             channel_id: this.thread.id,
         });
-        const { "mail.message": messages = [] } = this.store.insert(data);
+        this.store.insert(data);
         /** @type {import("models").Message} */
-        const message = messages[0];
+        const message = this.store["mail.message"].get(message_id);
         if (message) {
             this.thread.messages.add(message);
         }

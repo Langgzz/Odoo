@@ -52,6 +52,6 @@ class TestDiscussResRole(TestResRole):
                 )
                 formatted_partner = user.partner_id.id
                 if mentionned:
-                    self.assertIn(formatted_partner, data["mail.message"][0]["partner_ids"])
+                    self.assertIn(formatted_partner, data["store_data"]["mail.message"][0]["partner_ids"])
                 else:
-                    self.assertNotIn(formatted_partner, data["mail.message"][0]["partner_ids"])
+                    self.assertNotIn(formatted_partner, data["store_data"]["mail.message"][0]["partner_ids"])
