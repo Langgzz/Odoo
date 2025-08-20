@@ -11,6 +11,7 @@ import re
 import smtplib
 from collections import defaultdict
 
+from datetime import timedelta
 from dateutil.parser import parse
 
 from odoo import _, api, fields, models, modules, SUPERUSER_ID, tools
@@ -350,6 +351,78 @@ class MailMail(models.Model):
             return mail_servers.filtered(lambda server: not server.owner_user_id)
         return mail_servers.filtered(lambda server: server.owner_user_id in [self.env['res.users'], self.mail_message_id.create_uid])
 
+    def _delay_personal_mail_servers(self, mail_server):
+        """To not flag personal email servers as spam, we throttle them at X emails / minutes."""
+        if not mail_server or not mail_server.owner_user_id:
+            return self
+
+        # Send the oldest mails in priority if the CRON is late
+        mails = self.browse()
+        for mail in self.sorted(lambda k: (k.create_date, k.id)):
+            if len(mail.recipient_ids) > 1:
+                # Because we split for each recipient, if we want to
+                # respect the limit we have to create new mails
+                # (the first one keep the email_to and the email_cc
+                # so it might send 2 emails instead of 1,
+                # see `_prepare_outgoing_list`)
+                recipient_ids = mail.recipient_ids
+                mail.recipient_ids = recipient_ids[:1]
+                mails |= mail
+
+                for recipient in recipient_ids[1:]:
+                    recipient_mail = mail.copy()
+                    recipient_mail.recipient_ids = recipient
+                    recipient_mail.email_to = False
+                    recipient_mail.email_cc = False
+                    mails |= recipient_mail
+            else:
+                mails |= mail
+
+        MAX_SEND = int(self.env['ir.config_parameter'].sudo().get_param('mail.personal_server_limit')) or 10
+        current_minute = int(fields.Datetime.now().timestamp()) // 60
+        server_limit_minute = (
+            int(mail_server.owner_limit_time.timestamp()) // 60
+            if mail_server.owner_limit_time else 0
+        )
+
+        if server_limit_minute < current_minute:
+            # Server limit is old, we can send up to the limit
+            allowed_count = MAX_SEND
+            server_limit_minute = current_minute
+            to_send = mails[:allowed_count]
+            mail_server.owner_limit_time = fields.Datetime.now()
+            mail_server.owner_limit_count = len(to_send)
+
+        elif server_limit_minute == current_minute:
+            # Some slots are still available for the current time
+            allowed_count = MAX_SEND - mail_server.owner_limit_count
+            to_send = mails[:allowed_count]
+            mail_server.owner_limit_count += len(to_send)
+
+        else:
+            # Should not happen except if we manually write on the field
+            to_send = mails[:MAX_SEND]
+            mail_server.owner_limit_time = fields.Datetime.now()
+            mail_server.owner_limit_count = len(to_send)
+            _logger.error("Mail: invalid owner_limit_time")
+
+        # Delay if necessary
+        to_delay = mails - to_send
+        if to_delay:
+            owner_limit_count = mail_server.owner_limit_count
+            for mail in to_delay:
+                if owner_limit_count < MAX_SEND:
+                    owner_limit_count += 1
+                else:
+                    owner_limit_count = 1
+                    server_limit_minute += 1
+
+                mail.scheduled_date = fields.Datetime.now() \
+                    + timedelta(minutes=server_limit_minute - current_minute)
+
+        _logger.info("Mail: %i emails will be sent, and %i emails will be delayed", len(to_send), len(to_delay))
+        return to_send
+
     def _prepare_outgoing_body(self):
         """Return a specific ir_email body. The main purpose of this method
         is to be inherited to add custom content depending on some module."""
@@ -670,7 +743,9 @@ class MailMail(models.Model):
         mails_with_unfollow_link = self.filtered(lambda m: m.body_html and '/mail/unfollow' in m.body_html)
         doc_to_followers = self.env['mail.followers']._get_mail_doc_to_followers(mails_with_unfollow_link.ids)
 
-        for mail_id in self.ids:
+        mails = self._delay_personal_mail_servers(mail_server)
+
+        for mail_id in mails.ids:
             success_pids = []
             success_emails = []
             failure_reason = None
@@ -868,7 +943,7 @@ class MailMail(models.Model):
                     post_send_callback([mail_id])
                 self.env.cr.commit()
         if post_send_callback:
-            post_send_callback(self.ids)
+            post_send_callback(mails.ids)
         return True
 
 # ============================================================

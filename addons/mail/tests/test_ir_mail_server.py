@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from contextlib import contextmanager
+from datetime import datetime
+from freezegun import freeze_time
 from unittest.mock import patch
 
 from odoo.addons.mail.tests.common import MailCommon
@@ -441,3 +444,217 @@ class TestIrMailServer(MailCommon):
             message = self._build_email(mail_from='test@custom_domain.com')
             IrMailServer.send_email(message, mail_server_id=self.mail_server_user.id)
         self.assertFalse(self.emails)
+
+    @mute_logger('odoo.models.unlink')
+    def test_personal_mail_server_limit(self):
+        # Test the limit per personal mail servers
+        self.env['ir.config_parameter'].set_param('mail.personal_server_limit', '20')
+        user_1, user_2 = self.env['res.users'].create([{
+            'name': f'User {i}',
+            'login': f'user_{i}_test',
+            'email': f'user_{i}_test@test.com',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id])],
+        } for i in range(2)])
+
+        mail_server_1, __ = self.env["ir.mail_server"].create([{
+            'name': 'test',
+            'owner_user_id': user.id,
+            'from_filter': user.email,
+            'smtp_user': user.email,
+            'smtp_host': 'test@example.com',
+        } for user in (user_1, user_2)])
+
+        with self._freeze_time("2025-01-01 20:02:23"):
+            mails_user_1 = self.env["mail.mail"].with_user(user_1).sudo().create([
+                {'state': 'outgoing', 'email_to': 'target@test.com', 'email_from': user_1.email}
+                for i in range(82)
+            ])
+            mails_user_2 = self.env["mail.mail"].with_user(user_2).sudo().create([
+                {'state': 'outgoing', 'email_to': 'target@test.com', 'email_from': user_2.email}
+                for i in range(77)
+            ])
+            mails_other = self.env["mail.mail"].create([
+                {'state': 'outgoing', 'email_to': 'target@test.com', 'email_from': user_1.email}
+                for i in range(100)
+            ])
+
+        mails = mails_other + mails_user_1 + mails_user_2
+
+        self.assertEqual(mail_server_1.owner_limit_count, 0)
+        self.assertFalse(mail_server_1.owner_limit_time)
+
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:05:23"):
+            mails.send()
+
+        self.assertEqual(mail_server_1.owner_limit_count, 20)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 5, 23))
+
+        self.assertEqual(self.connect_mocked.call_count, 3, "Called once for each mail server")
+
+        # Should have sent 20 emails, and delayed the other
+        self.assertEqual(self.env["mail.mail"].search_count(
+            [('id', 'in', mails_user_1.ids), ('state', '=', 'sent')]), 20)
+        delayed = self.env["mail.mail"].search(
+            [('id', 'in', mails_user_1.ids), ('state', '!=', 'sent')])
+        self.assertEqual(len(delayed), 82 - 20)
+        scheduled_dates = delayed.mapped('scheduled_date')
+        self.assertTrue(all(scheduled_dates))
+        scheduled_dates = sorted(scheduled_dates)
+
+        # Check the emails of the first user
+        # First 20 delayed will be sent in 1 minutes
+        # Next 20 delayed will be sent in 2 minutes
+        # ...
+        self.assertEqual(set(scheduled_dates[:20]), {datetime(2025, 1, 1, 20, 6, 23)})
+        self.assertEqual(set(scheduled_dates[20:40]), {datetime(2025, 1, 1, 20, 7, 23)})
+        self.assertEqual(set(scheduled_dates[40:60]), {datetime(2025, 1, 1, 20, 8, 23)})
+        self.assertEqual(set(scheduled_dates[60:80]), {datetime(2025, 1, 1, 20, 9, 23)})
+
+        # Check the emails of the second user
+        # Should have sent 20 emails, and delayed the other
+        self.assertEqual(self.env["mail.mail"].search_count(
+            [('id', 'in', mails_user_2.ids), ('state', '=', 'sent')]), 20)
+        delayed = self.env["mail.mail"].search(
+            [('id', 'in', mails_user_2.ids), ('state', '!=', 'sent')])
+        self.assertEqual(len(delayed), 77 - 20)
+        scheduled_dates = delayed.mapped('scheduled_date')
+        self.assertTrue(all(scheduled_dates))
+        scheduled_dates = sorted(scheduled_dates)
+
+        self.assertEqual(set(scheduled_dates[:20]), {datetime(2025, 1, 1, 20, 6, 23)})
+        self.assertEqual(set(scheduled_dates[20:40]), {datetime(2025, 1, 1, 20, 7, 23)})
+        self.assertEqual(set(scheduled_dates[40:]), {datetime(2025, 1, 1, 20, 8, 23)})
+
+        # Check that the email not related to personal mail server are all sent
+        self.assertEqual(set(mails_other.mapped('state')), {'sent'})
+
+        # The user 1 continues to send emails
+        # Because emails are still in the queue, we delay all of them
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:04:23"):
+            new_mails_user_1 = self.env["mail.mail"].with_user(user_1).sudo().create([
+                {'state': 'outgoing', 'email_to': 'target@test.com', 'email_from': user_1.email}
+                for i in range(50)
+            ])
+        mails_user_1 |= new_mails_user_1
+
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:05:23"):
+            new_mails_user_1.send()
+
+        self.assertEqual(mail_server_1.owner_limit_count, 20)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 5, 23))
+
+        self.assertEqual(self.env["mail.mail"].search_count(
+            [('id', 'in', mails_user_1.ids), ('state', '=', 'sent')]),
+            20,
+            "No more emails are sent",
+        )
+        delayed = self.env["mail.mail"].search(
+            [('id', 'in', new_mails_user_1.ids), ('state', '!=', 'sent')])
+        self.assertEqual(len(delayed), 50)
+        scheduled_dates = delayed.mapped('scheduled_date')
+        self.assertTrue(all(scheduled_dates))
+        scheduled_dates = sorted(scheduled_dates)
+        self.assertEqual(set(scheduled_dates[:20]), {datetime(2025, 1, 1, 20, 6, 23)})
+        self.assertEqual(set(scheduled_dates[20:40]), {datetime(2025, 1, 1, 20, 7, 23)})
+        self.assertEqual(set(scheduled_dates[40:]), {datetime(2025, 1, 1, 20, 8, 23)})
+
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:06:23"):
+            self.env['mail.mail'].process_email_queue()
+
+        self.assertEqual(mail_server_1.owner_limit_count, 20)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 6, 23))
+
+        # Should send in priority the old mails
+        mails_sent = self.env["mail.mail"].search(
+            [('id', 'in', mails_user_1.ids), ('state', '=', 'sent')])
+        self.assertEqual(len(mails_sent), 40, "20 more emails are sent")
+        self.assertEqual(mails_sent, mails_user_1[:40])
+        self.assertEqual(set(new_mails_user_1.mapped('state')), {'outgoing'})
+
+        # The CRON re-run in the same minute, skip the sending
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:06:23"):
+            self.env['mail.mail'].process_email_queue()
+        self.assertEqual(self.env["mail.mail"].search_count(
+            [('id', 'in', mails_user_1.ids), ('state', '=', 'sent')]),
+            40,
+            "No more emails sent",
+        )
+
+        # The CRON run in one minute later, we can 20 more emails
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:07:23"):
+            self.env['mail.mail'].process_email_queue()
+
+        self.assertEqual(mail_server_1.owner_limit_count, 20)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 7, 23))
+
+        self.assertEqual(self.env["mail.mail"].search_count(
+            [('id', 'in', mails_user_1.ids), ('state', '=', 'sent')]),
+            60,
+            "20 more emails are sent",
+        )
+
+        # The CRON is late compared to the scheduled mails,
+        # it should re-schedule the mails, starting from the current time
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:25:23"):
+            self.env['mail.mail'].process_email_queue()
+
+        self.assertEqual(mail_server_1.owner_limit_count, 20)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 25, 23))
+
+        self.assertEqual(self.env["mail.mail"].search_count(
+            [('id', 'in', mails_user_1.ids), ('state', '=', 'sent')]),
+            80,
+            "20 more emails are sent",
+        )
+
+        # Should send in priority the old mails
+        mails_sent = self.env["mail.mail"].search(
+            [('id', 'in', mails_user_1.ids), ('state', '=', 'sent')])
+        self.assertEqual(len(mails_sent), 80)
+        self.assertEqual(mails_sent, mails_user_1[:80])
+        self.assertEqual(set(new_mails_user_1.mapped('state')), {'outgoing'})
+
+        scheduled_dates = mails_user_1.filtered(lambda m: m.state == "outgoing").mapped('scheduled_date')
+        self.assertTrue(all(scheduled_dates))
+        scheduled_dates = sorted(scheduled_dates)
+        self.assertEqual(len(scheduled_dates), 52)
+        self.assertEqual(set(scheduled_dates[:20]), {datetime(2025, 1, 1, 20, 26, 23)})
+        self.assertEqual(set(scheduled_dates[20:40]), {datetime(2025, 1, 1, 20, 27, 23)})
+        self.assertEqual(set(scheduled_dates[40:]), {datetime(2025, 1, 1, 20, 28, 23)})
+
+        # Finish sending the email
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:26:23"):
+            self.env['mail.mail'].process_email_queue()
+        self.assertEqual(mail_server_1.owner_limit_count, 20)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 26, 23))
+
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:27:23"):
+            self.env['mail.mail'].process_email_queue()
+        self.assertEqual(mail_server_1.owner_limit_count, 20)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 27, 23))
+
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:28:23"):
+            self.env['mail.mail'].process_email_queue()
+        self.assertEqual(mail_server_1.owner_limit_count, 12)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 28, 23))
+
+        # We send 12 emails this minute, check that will send 8 and schedule the remaining
+        new_mails_user_1 = self.env["mail.mail"].with_user(user_1).sudo().create([
+            {'state': 'outgoing', 'email_to': 'target@test.com', 'email_from': user_1.email}
+            for i in range(20)
+        ])
+        with self.mock_smtplib_connection(), self._freeze_time("2025-01-01 20:28:23"):
+            self.env['mail.mail'].process_email_queue()
+        self.assertEqual(mail_server_1.owner_limit_count, 20)
+        self.assertEqual(mail_server_1.owner_limit_time, datetime(2025, 1, 1, 20, 28, 23))
+        mails_sent = new_mails_user_1.filtered(lambda m: m.state == 'sent')
+        mails_not_sent = new_mails_user_1 - mails_sent
+        self.assertEqual(len(mails_sent), 8)
+        self.assertEqual(len(mails_not_sent), 12)
+        self.assertEqual(set(mails_not_sent.mapped('scheduled_date')), {datetime(2025, 1, 1, 20, 29, 23)})
+
+    @contextmanager
+    def _freeze_time(self, time):
+        time_format = "%Y-%m-%d %H:%M:%S"
+        with patch.object(self.env.cr, 'now', lambda: datetime.strptime(time, time_format)), freeze_time(time):
+            yield
