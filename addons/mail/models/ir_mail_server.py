@@ -19,6 +19,13 @@ class IrMail_Server(models.Model):
 
     owner_user_id = fields.Many2one('res.users', 'Owner')
 
+    # Store the current time, and the number of emails we sent
+    # Each minute, the time and the count will be reset
+    # Used to throttle the number of emails we send for the personal
+    # mail servers.
+    owner_limit_time = fields.Datetime('Owner Limit Time')
+    owner_limit_count = fields.Integer('Owner Limit Count')
+
     _unique_owner_user_id = models.Constraint(
         "UNIQUE(owner_user_id)",
         "owner_user_id must be unique",

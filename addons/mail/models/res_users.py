@@ -113,7 +113,7 @@ class ResUsers(models.Model):
         mail_servers = self.env['ir.mail_server'].sudo().search(fields.Domain.AND([
             [('from_filter', 'ilike', '_@_')],
             fields.Domain.OR([[
-                ('from_filter', '=', user.email),
+                ('from_filter', '=', email_normalize(user.email)),
                 ('smtp_user', '=', user.email),
                 ('owner_user_id', '=', user._origin.id),
             ] for user in self]),

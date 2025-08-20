@@ -10,7 +10,7 @@ from werkzeug.exceptions import Forbidden
 from odoo import _, http
 from odoo.exceptions import UserError
 from odoo.http import request
-from odoo.tools import consteq
+from odoo.tools import consteq, email_normalize
 from odoo.addons.google_gmail.models.google_gmail_mixin import GMAIL_TOKEN_REQUEST_TIMEOUT
 
 _logger = logging.getLogger(__name__)
@@ -53,6 +53,11 @@ class GoogleGmailController(http.Controller):
 
         return self._check_email_and_redirect_to_gmail_record(access_token, expiration, refresh_token, record_sudo)
 
+    @http.route('/google_gmail/iap_confirm', type='http', auth='user')
+    def google_gmail_iap_callback(self, model, rec_id, csrf_token, access_token, refresh_token, expiration, **kwargs):
+        record = self._get_gmail_record(model, rec_id, csrf_token)
+        return self._check_email_and_redirect_to_gmail_record(access_token, expiration, refresh_token, record)
+
     def _get_gmail_record(self, model_name, rec_id, csrf_token):
         """Return the record after checking the CSRF token."""
         model = request.env[model_name]
@@ -76,7 +81,11 @@ class GoogleGmailController(http.Controller):
     def _check_email_and_redirect_to_gmail_record(self, access_token, expiration, refresh_token, record):
         # Verify the token information (that the email set on the
         # server is the email used to login on Gmail)
-        if record.owner_user_id or not request.env.user.has_group('base.group_system'):
+        if (
+            record._name == 'ir.mail_server'
+            and record.owner_user_id
+            or not request.env.user.has_group('base.group_system')
+        ):
             # https://developers.google.com/identity/protocols/oauth2/scopes
             response = requests.get(
                 'https://www.googleapis.com/oauth2/v2/userinfo',
@@ -89,7 +98,7 @@ class GoogleGmailController(http.Controller):
 
             response = response.json()
 
-            if not response.get('verified_email') or response.get('email') != record[record._email_field]:
+            if not response.get('verified_email') or email_normalize(response.get('email')) != record[record._email_field]:
                 _logger.error('Google Gmail: Invalid email address: %r != %s.', response, record[record._email_field])
                 return request.render('google_gmail.google_gmail_oauth_error', {
                     'error': _(
