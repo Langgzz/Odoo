@@ -11,12 +11,11 @@ from odoo.addons.payment.controllers.portal import PaymentPortal
 
 class PortalAccount(portal.PortalAccount, PaymentPortal):
 
-    def _invoice_get_page_view_values(self, invoice, access_token, payment=False, amount=None, **kwargs):
+    def _invoice_get_page_view_values(self, invoice, access_token, payment=False, **kwargs):
         # EXTENDS account
 
-        kwargs.update({'amount': amount})  # Pass to super
+        amount = kwargs.get('amount')
         values = super()._invoice_get_page_view_values(invoice, access_token, **kwargs)
-        kwargs.pop('amount', None)  # Prevent crash on `_get_compatible_providers`
 
         if not invoice._has_to_be_paid():
             # Do not compute payment-related stuff if given invoice doesn't have to be paid.
@@ -125,6 +124,7 @@ class PortalAccount(portal.PortalAccount, PaymentPortal):
         availability_report = {}
         use_next_amount_to_pay = (invoices_data['installment_state'] in ('next', 'overdue') and
                                   invoices_data['total_amount'] != invoices_data['next_amount_to_pay'])
+        kwargs.pop('amount', None)  # Prevent crash `_get_compatible_providers`
         # Select all the payment methods and tokens that match the payment context.
         providers_sudo = request.env['payment.provider'].sudo()._get_compatible_providers(
             invoice_company.id,
