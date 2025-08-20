@@ -184,8 +184,10 @@ class ProjectTask(models.Model):
         help="Date on which the state of your task has last been modified.\n"
             "Based on this information you can identify tasks that are stalling and get statistics on the time it usually takes to move tasks from one stage/state to another.")
 
-    project_id = fields.Many2one('project.project', string='Project', domain="['|', ('company_id', '=', False), ('company_id', '=?',  company_id), ('is_template', 'in', [is_template, False])]",
+    project_id = fields.Many2one('project.project', string='Project', domain="['|', ('company_id', '=', False), ('company_id', '=?',  company_id)]",
                                  compute="_compute_project_id", store=True, precompute=True, recursive=True, readonly=False, index=True, tracking=True, change_default=True, falsy_value_label=_lt("🔒 Private"))
+    project_template_id = fields.Many2one('project.project.template', string='Project Template', domain="['|', ('company_id', '=', False), ('company_id', '=?',  company_id)]",
+                                 recursive=True, index=True, tracking=True, change_default=True, falsy_value_label=_lt("🔒 Private"))
     display_in_project = fields.Boolean(compute='_compute_display_in_project', store=True, export_string_translation=False)
     task_properties = fields.Properties('Properties', definition='project_id.task_properties_definition', copy=True)
     allocated_hours = fields.Float("Allocated Time", tracking=True)
@@ -318,7 +320,7 @@ class ProjectTask(models.Model):
     )
     link_preview_name = fields.Char(compute='_compute_link_preview_name', export_string_translation=False)
     is_template = fields.Boolean(copy=False, export_string_translation=False)
-    has_project_template = fields.Boolean(related='project_id.is_template', string="Has Project Template", export_string_translation=False)
+    has_project_template = fields.Boolean(string="Has Project Template", compute="_compute_has_project_template", export_string_translation=False)
     has_template_ancestor = fields.Boolean(compute='_compute_has_template_ancestor', search='_search_has_template_ancestor',
                                            recursive=True, export_string_translation=False)
 
@@ -327,7 +329,7 @@ class ProjectTask(models.Model):
         'You cannot convert this task into a sub-task because it is recurrent.',
     )
     _private_task_has_no_parent = models.Constraint(
-        'CHECK (NOT (project_id IS NULL AND parent_id IS NOT NULL))',
+        'CHECK (NOT (project_id IS NULL AND project_template_id IS NULL AND parent_id IS NOT NULL))',
         'A private task cannot have a parent.',
     )
 
@@ -368,6 +370,11 @@ class ProjectTask(models.Model):
             record.display_in_project = not record.project_id or (
                 not record.parent_id or record.project_id != record.parent_id.project_id
             )
+
+    @api.depends('project_template_id')
+    def _compute_has_project_template(self):
+        for task in self:
+            task.has_project_template = bool(task.project_template_id)
 
     def _inverse_parent_id(self):
         for task in self.sudo():
@@ -834,7 +841,7 @@ class ProjectTask(models.Model):
         vals_list = [
             {
                 k: v
-                for k, v in vals.items()
+                for k, v in (vals or {}).items()
                 if self._has_field_access(self._fields[k], 'read')
             }
             for vals in vals_list
@@ -846,7 +853,8 @@ class ProjectTask(models.Model):
             active_users = self.user_ids.filtered('active')
         milestone_mapping = self.env.context.get('milestone_mapping', {})
         for task, vals in zip(self, vals_list):
-
+            if self.env.context.get('copy_from_project_template'):
+                vals['project_template_id'] = False
             if not default.get('stage_id'):
                 vals['stage_id'] = task.stage_id.id
             if 'active' not in default and not task['active'] and not self.env.context.get('copy_project'):
@@ -854,9 +862,9 @@ class ProjectTask(models.Model):
             vals['name'] = task.name if self.env.context.get('copy_project') or self.env.context.get('copy_from_template') else _("%s (copy)", task.name)
             if task.recurrence_id and not default.get('recurrence_id'):
                 vals['recurrence_id'] = task.recurrence_id.copy().id
-            if task.allow_milestones:
+            if task.allow_milestones and vals.get('milestone_id'):
                 vals['milestone_id'] = milestone_mapping.get(vals['milestone_id'], vals['milestone_id'])
-            if not default.get('child_ids') and task.child_ids:
+            if not default.get('child_ids') and task.child_ids and not self.env.context.get('copy_from_project_template'):
                 default = {
                     'parent_id': False,
                 }
@@ -865,7 +873,7 @@ class ProjectTask(models.Model):
                     current_task = current_task.with_context(active_test=True)
                 child_ids = current_task.child_ids
                 vals['child_ids'] = [Command.create(child_id.copy_data(default)[0]) for child_id in child_ids]
-            if not has_default_users and vals['user_ids']:
+            if not has_default_users and vals.get('user_ids'):
                 task_active_users = task.user_ids & active_users
                 vals['user_ids'] = [Command.set(task_active_users.ids)]
             if task.is_template and not self.env.context.get('copy_from_template'):
@@ -1932,7 +1940,7 @@ class ProjectTask(models.Model):
 
     def action_convert_to_template(self):
         self.ensure_one()
-        if not self.project_id:
+        if not self.project_id and not self.project_template_id:
             return {
                 'type': 'ir.actions.client',
                 'tag': 'display_notification',
@@ -1942,7 +1950,7 @@ class ProjectTask(models.Model):
                 },
             }
         if self.is_template:
-            if self.project_id.is_template:
+            if self.project_template_id:
                 raise UserError(self.env._("Tasks in a project template cannot be converted into regular tasks."))
 
             return {
