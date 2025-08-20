@@ -1060,6 +1060,7 @@ export class PosStore extends WithLazyGetterTrap {
         const url = deduceUrl(config.proxy_ip || "");
         return new HWPrinter({ url });
     }
+
     async _loadFonts() {
         return new Promise(function (resolve, reject) {
             // Waiting for fonts to be loaded to prevent receipt printing
@@ -1631,6 +1632,7 @@ export class PosStore extends WithLazyGetterTrap {
         order = this.getOrder(),
         printBillActionTriggered = false,
     } = {}) {
+        console.log("Printing receipt", this.printer)
         const result = await this.printer.print(
             OrderReceipt,
             {

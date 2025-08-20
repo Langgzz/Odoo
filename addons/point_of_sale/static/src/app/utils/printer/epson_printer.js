@@ -1,11 +1,14 @@
 import { BasePrinter } from "@point_of_sale/app/utils/printer/base_printer";
+import { getOnNotified } from "@point_of_sale/utils";
 import { _t } from "@web/core/l10n/translation";
 import { getTemplate } from "@web/core/templates";
+import { rpc } from "@web/core/network/rpc";
 import { createElement, append, createTextNode } from "@web/core/utils/xml";
 
 const STATUS_ROLL_PAPER_HAS_RUN_OUT = 0x00080000;
 const STATUS_ROLL_PAPER_HAS_ALMOST_RUN_OUT = 0x00020000;
 const ERROR_CODE_PRINTER_NOT_REACHABLE = "PRINTER_NOT_REACHABLE";
+const ERROR_CODE_REQUEST_BACKEND = "BACKEND_REQUEST_FAILED";
 
 function ePOSPrint(children) {
     let ePOSLayout = getTemplate("point_of_sale.ePOSLayout");
@@ -24,10 +27,30 @@ function ePOSPrint(children) {
  * Sends print request to ePos printer that is directly connected to the local network.
  */
 export class EpsonPrinter extends BasePrinter {
-    setup({ ip }) {
+    setup({ ip, posConfigId, posData, printerType, busService }) {
         super.setup(...arguments);
+        this.busService = busService;
         this.url = window.location.protocol + "//" + ip;
         this.address = this.url + "/cgi-bin/epos/service.cgi?devid=local_printer";
+        this.posConfigId = posConfigId;
+        this.posData = posData;
+        this.printerType = printerType; //ePoS or Server Direct Print
+        this.onNotified = getOnNotified(this.busService, "EPSON");
+        this.posData.connectWebSocket("EPSON", (this.epsonServerDirectPrintNotification.bind(this)));
+    }
+
+    epsonPrint(children) {
+        const layout_xml = this.printerType === "epson_epos" ? "ePOSLayout" : "ServerDirectPrintLayout";
+        let layout = getTemplate(`pos_epson_printer.${layout_xml}`);
+        if (!layout) {
+            throw new Error(`'${layout_xml}' not loaded`);
+        }
+        layout = layout.cloneNode(true);
+        const [eposPrintEl] = layout.getElementsByTagName("epos-print");
+        append(eposPrintEl, children);
+        // IMPORTANT: Need to remove `xmlns=""` in the image and cut elements.
+        // > Otherwise, the print request will succeed but it the printer device won't actually do the printing.
+        return layout.innerHTML.replaceAll(`xmlns=""`, "");
     }
 
     /**
@@ -37,7 +60,7 @@ export class EpsonPrinter extends BasePrinter {
     processCanvas(canvas) {
         const rasterData = this.canvasToRaster(canvas);
         const encodedData = this.encodeRaster(rasterData);
-        return ePOSPrint([
+        return this.epsonPrint([
             createElement(
                 "image",
                 {
@@ -55,16 +78,14 @@ export class EpsonPrinter extends BasePrinter {
      * @override
      */
     openCashbox() {
-        const pulse = ePOSPrint([createElement("pulse")]);
+        const pulse = epsonPrint([createElement("pulse")]);
         this.sendPrintingJob(pulse);
     }
 
-    /**
-     * @override
-     */
-    async sendPrintingJob(img) {
+    async sendPrintingJobEPos(img) {
         try {
-            const res = await fetch(this.address, {
+            console.debug('Sending print job to Epson ePoS printer');
+            const res = await fetch(server_p, {
                 method: "POST",
                 body: img,
             });
@@ -84,6 +105,65 @@ export class EpsonPrinter extends BasePrinter {
                 canRetry: true,
                 errorCode: ERROR_CODE_PRINTER_NOT_REACHABLE,
             };
+        }
+    }
+
+    /*
+        * This method is called when the Epson Server Direct Print printer
+        * sends a notification via WebSocket.
+        * It resolves the pending print job promise with the received data.
+        * This is used to handle the response from the printer after sending a print job.
+    */
+    epsonServerDirectPrintNotification(data) {
+        if (this.pendingPrintJobResolver) {
+            this.pendingPrintJobResolver(data);  // Resolves the promise in sendPrintingJobServerDirectPrint
+            this.pendingPrintJobResolver = null;
+        }
+    }
+
+    async sendPrintingJobServerDirectPrint(img) {
+        console.debug('Sending print job to Epson Server Direct Print printer');
+
+        // Create a Promise and save its resolver
+        const responsePromise = new Promise((resolve, reject) => {
+            this.pendingPrintJobResolver = resolve;
+            // You could also handle timeout or rejection logic here if needed
+        });
+
+        try {
+            await rpc(`/pos_epson_printer/epson_server_direct_print/${this.posConfigId}/add_receipt_to_print_queue`, {
+                pos_config_id: this.posConfigId,
+                receipt_to_print: img,
+            })
+        } catch {
+            // Failed to contact backend to add receipt to print queue
+            this.pendingPrintJobResolver = null;
+            return {
+                result: false,
+                canRetry: true,
+                errorCode: ERROR_CODE_REQUEST_BACKEND,
+            };
+        }
+
+        // Wait for websocket notification to resolve
+        const finalResponse = await responsePromise;
+        return {
+            result: finalResponse["success"] === "true",
+            errorCode: finalResponse["errorCode"],
+            status: 0,
+            canRetry: true,
+        };
+    }
+
+    /**
+     * @override
+     */
+    sendPrintingJob(img) {
+        if (this.printerType === "epson_epos") {
+            return this.sendPrintingJobEPos(img);
+        }
+        else if (this.printerType === "epson_server_direct") {
+            return this.sendPrintingJobServerDirectPrint(img);
         }
     }
 
@@ -195,6 +275,8 @@ export class EpsonPrinter extends BasePrinter {
             );
         } else if (errorCode === ERROR_CODE_PRINTER_NOT_REACHABLE) {
             message = _t("The printer is not reachable.");
+        } else if (errorCode === ERROR_CODE_REQUEST_BACKEND) {
+            message = _t("Failed to add receipt to print queue. Please check your internet connection and try again.");
         } else if (errorCode === "EPTR_COVER_OPEN") {
             message = _t("Printer cover is open. Please close it and try again!");
         } else if (
