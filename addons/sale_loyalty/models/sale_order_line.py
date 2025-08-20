@@ -53,6 +53,10 @@ class SaleOrderLine(models.Model):
     def _is_not_sellable_line(self):
         return self.is_reward_line or super()._is_not_sellable_line()
 
+    def _is_discount_line(self):
+        self.ensure_one()
+        return self.is_reward_line or super()._is_discount_line()
+
     def _reset_loyalty(self, complete=False):
         """
         Reset the line(s) to a state which does not impact reward computation.
