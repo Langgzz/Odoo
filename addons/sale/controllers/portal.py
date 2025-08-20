@@ -273,17 +273,16 @@ class CustomerPortal(payment_portal.PaymentPortal):
             return {'error': _('Signature is missing.')}
 
         try:
-            order_sudo.write({
-                'signed_by': name,
-                'signed_on': fields.Datetime.now(),
-                'signature': signature,
-            })
-            request.env.cr.commit()
+            with request.env.cr.savepoint():
+                order_sudo.write({
+                    'signed_by': name,
+                    'signed_on': fields.Datetime.now(),
+                    'signature': signature,
+                })
+                if not order_sudo._has_to_be_paid():
+                    order_sudo.with_context(send_email=True).action_confirm()
         except (TypeError, binascii.Error) as e:
             return {'error': _('Invalid signature data.')}
-
-        if not order_sudo._has_to_be_paid():
-            order_sudo.with_context(send_email=True).action_confirm()
 
         pdf = request.env['ir.actions.report'].sudo()._render_qweb_pdf('sale.action_report_saleorder', [order_sudo.id])[0]
 
