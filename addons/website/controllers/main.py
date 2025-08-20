@@ -48,10 +48,11 @@ SUPPORTED_FONT_EXTENSIONS = ['ttf', 'woff', 'woff2', 'otf']
 
 
 class QueryURL:
-    def __init__(self, path='', path_args=None, **args):
+    def __init__(self, path='', path_args=None, query_falsy_kw=False, **args):
         self.path = path
         self.args = args
         self.path_args = OrderedSet(path_args or [])
+        self.query_falsy_kw = query_falsy_kw
 
     def __call__(self, path=None, path_args=None, **kw):
         path_prefix = path or self.path
@@ -67,7 +68,7 @@ class QueryURL:
                     paths[key] = slug(value)
                 else:
                     paths[key] = "%s" % value
-            elif value:
+            elif value or self.query_falsy_kw:
                 if isinstance(value, (list, set)):
                     fragments.append(
                         werkzeug.urls.url_encode([(key, item) for item in value if item])
