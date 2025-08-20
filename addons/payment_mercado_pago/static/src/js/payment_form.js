@@ -36,75 +36,77 @@ paymentForm.include({
             return; // Don't re-instantiate if already done for this payment method.
         }
 
-        // Overwrite the flow of the selected payment method.
-        this._setPaymentFlow('direct');
-
         // Extract and deserialize the inline form values.
         const radio = document.querySelector('input[name="o_payment_radio"]:checked');
         const inlineFormValues = JSON.parse(radio.dataset['mercadoPagoInlineFormValues']);
-        this.mercadoPagoComponents ??= {};
-        const amount = this.paymentContext['amount'];
+
+        const publicKey = inlineFormValues['mercado_pago_public_key'];
+        if (!publicKey) { // The account was not onboarded with OAuth and can't support direct flow.
+            return; // Keep the flow to redirect and use it to process card payments.
+        }
+
+        // Overwrite the flow of the selected payment method.
+        this._setPaymentFlow('direct');
 
         // Create the checkout object if not already done for another payment method.
-            try {
-                const mp = new MercadoPago(inlineFormValues['mercado_pago_public_key'], {
-                    locale: 'en-US'
-                });
-                const bricksBuilder = mp.bricks();
+        const amount = this.paymentContext['amount'];
+        try {
+            const mp = new MercadoPago(publicKey, { locale: 'en-US' });
+            const bricksBuilder = mp.bricks();
 
-                const settings = {
-                    initialization: {
-                        amount: amount,
-                        payer: {
-                            email: inlineFormValues['email'],
-                        },
+            const settings = {
+                initialization: {
+                    amount: amount,
+                    payer: {
+                        email: inlineFormValues['email'],
                     },
-                    customization: {
-                        visual: {
-                            hideFormTitle: true,
-                            hidePaymentButton: true,
-                        },
-                        paymentMethods: {
-                            maxInstallments: 1,
-                        },
+                },
+                customization: {
+                    visual: {
+                        hideFormTitle: true,
+                        hidePaymentButton: true,
+                    },
+                    paymentMethods: {
+                        maxInstallments: 1,
+                    },
+
+                },
+                callbacks: {
+                    onReady: () => {
 
                     },
-                    callbacks: {
-                        onReady: () => {
-
-                        },
-                        onError: (error) => {
-                            // callback called to all error cases related to the Brick
-                            console.error(error);
-                        },
+                    onError: (error) => {
+                        // callback called to all error cases related to the Brick
+                        console.error(error);
                     },
-                };
-                const method_container = `o_mercado_pago_checkout_container_${providerId}_${paymentOptionId}`
+                },
+            };
+            const method_container = `o_mercado_pago_checkout_container_${providerId}_${paymentOptionId}`
 
-                this.mercadoPagoCheckout = await bricksBuilder.create(
-                    'cardPayment',
-                    method_container,
-                    settings
+            this.mercadoPagoCheckout = await bricksBuilder.create(
+                'cardPayment',
+                method_container,
+                settings
+            );
+
+        } catch (error) {
+            if (error instanceof RPCError) {
+                this._displayErrorDialog(
+                    _t("Cannot display the payment form"), error.data.message
                 );
-
-            } catch (error) {
-                if (error instanceof RPCError) {
-                    this._displayErrorDialog(
-                        _t("Cannot display the payment form"), error.data.message
-                    );
-                    this._enableButton();
-                    return;
-                } else {
-                    return Promise.reject(error);
-                }
+                this._enableButton();
+                return;
+            } else {
+                return Promise.reject(error);
             }
-
-            this.mercadoPagoComponents[paymentOptionId] = this.mercadoPagoCheckout;
+        }
+        this.mercadoPagoComponents[paymentOptionId] = this.mercadoPagoCheckout;
     },
 
     async _initiatePaymentFlow(providerCode, paymentOptionId, paymentMethodCode, flow) {
-        if (providerCode !== 'mercado_pago' || flow === 'token' || paymentMethodCode !== 'card') {
-            await this._super(...arguments); // Tokens and other methods are handled by the generic flow.
+        if (providerCode !== 'mercado_pago' || flow !== 'direct') {
+            // Tokens and redirect payment methods are handled by the generic flow.
+            await this._super(...arguments);
             return;
         }
 
