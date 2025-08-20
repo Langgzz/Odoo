@@ -183,6 +183,9 @@ export class FormCompiler extends ViewCompiler {
         const field = super.compileField(el, params);
 
         const fieldName = el.getAttribute("name");
+        if (this.notebookPageFields) {
+            this.notebookPageFields.push(fieldName);
+        }
         const fieldString = el.getAttribute("string");
         const fieldId = el.getAttribute("field_id");
         const labelsForAttr = el.getAttribute("id") || fieldName;
@@ -570,9 +573,12 @@ export class FormCompiler extends ViewCompiler {
             }
             pageSlot.setAttribute("isVisible", isVisibleExpr);
 
+            this.notebookPageFields = [];
             for (const contents of child.children) {
                 append(pageSlot, this.compileNode(contents, { ...params, currentSlot: pageSlot }));
             }
+            pageSlot.setAttribute("fieldnames", `${JSON.stringify(this.notebookPageFields)}`);
+            delete this.notebookPageFields;
         }
 
         return noteBook;

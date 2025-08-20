@@ -498,6 +498,7 @@ export class Record extends DataPoint {
         const isValid = !this._invalidFields.size;
         if (!isValid && displayNotification) {
             this._closeInvalidFieldsNotification = this._displayInvalidFieldNotification();
+            this.model.env.bus.trigger("RECORD:INVALID_FIELDS", { fields: this._invalidFields });
         }
         return isValid;
     }
