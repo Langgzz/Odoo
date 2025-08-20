@@ -487,16 +487,33 @@ class PaymentProvider(models.Model):
         """
         return {}
 
-    def action_reset_oauth_account(self):
-        """ Reset the Providers OAuth account.
+    def action_reset_credentials(self):
+        """Reset the credentials of the provider, disable it, and unpublish it.
 
         Note: self.ensure_one()
 
-        :return: None
+        :return: The result of the write operation.
+        :rtype: bool
         """
         self.ensure_one()
 
-        return self.write({'state': 'disabled', 'is_published': False})
+        return self.write({
+            'state': 'disabled', 
+            'is_published': False,
+            **self._get_reset_values(),
+        })
+
+    def _get_reset_values(self):
+        """Return the values to reset the credentials of the provider.
+
+        Providers can override this to supply their own credential fields to reset.
+
+        Note: self.ensure_one() from :meth: `action_reset_credentials`
+
+        :return: The values to reset the credentials of the provider.
+        :rtype: dict
+        """
+        return {}
 
     def action_toggle_is_published(self):
         """ Toggle the field `is_published`.

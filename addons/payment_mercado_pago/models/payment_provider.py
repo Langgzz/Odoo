@@ -102,24 +102,17 @@ class PaymentProvider(models.Model):
             'target': 'self',
         }
 
-    def action_reset_oauth_account(self):
-        """ Reset the Mercado Pago OAuth account.
-
-        Note: self.ensure_one()
-
-        :return: None
-        """
-        self.ensure_one()
-        res = super().action_reset_oauth_account()
+    def _get_reset_values(self):
+        """Override of `payment` to supply the provider-specific credential values to reset."""
         if self.code != 'mercado_pago':
-            return res
+            return super()._get_reset_values()
 
-        return self.write({
+        return {
             'mercado_pago_access_token': None,
             'mercado_pago_access_token_expiry': None,
             'mercado_pago_public_key': None,
             'mercado_pago_refresh_token': None,
-        })
+        }
 
     # === BUSINESS METHODS === #
 

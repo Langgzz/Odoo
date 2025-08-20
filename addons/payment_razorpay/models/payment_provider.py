@@ -123,26 +123,18 @@ class PaymentProvider(models.Model):
             'target': 'self',
         }
 
-    def action_reset_oauth_account(self):
-        """ Reset the Razorpay OAuth account.
-
-        Note: self.ensure_one()
-
-        :return: None
-        """
-        self.ensure_one()
-        res = super().action_reset_oauth_account()
-
+    def _get_reset_values(self):
+        """Override of `payment` to supply the provider-specific credential values to reset."""
         if self.code != 'razorpay':
-            return res
+            return super()._get_reset_values()
 
-        return self.write({
+        return {
             'razorpay_account_id': None,
             'razorpay_public_token': None,
             'razorpay_refresh_token': None,
             'razorpay_access_token': None,
             'razorpay_access_token_expiry': None,
-        })
+        }
 
     def action_razorpay_create_webhook(self):
         """ Create a webhook and display a toast notification.
