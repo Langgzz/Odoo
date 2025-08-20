@@ -28,7 +28,7 @@ class TestConfigManager(TransactionCase):
             patch.dict(self.config._cli_options, {}),
             patch.dict(self.config._env_options, {}),
             patch.dict(self.config._file_options, {}),
-            patch.dict(self.config._default_options, {}),
+            patch.dict(self.config._default_options, {'http_interface': '0.0.0.0'}),
         ):
             cli = self.config._parse_config(args)
             return cli, dict(self.config.options)
@@ -295,7 +295,7 @@ class TestConfigManager(TransactionCase):
     def test_03_save_default_options(self):
         with file_open_temporary_directory(self.env) as temp_dir:
             config_path = f'{temp_dir}/save.conf'
-            self.config._parse_config(['--config', config_path, '--save'])
+            self.config._parse_config(['--http-interface', '0.0.0.0', '--config', config_path, '--save'])
             with (file_open(config_path, env=self.env) as config_file,
                   file_open('base/tests/config/save_posix.conf', env=self.env) as save_file):
                 config_content = config_file.read().rstrip()
@@ -333,7 +333,7 @@ class TestConfigManager(TransactionCase):
             'email_from': '',
             'geoip_city_db': '/usr/share/GeoIP/GeoLite2-City.mmdb',
             'http_enable': True,
-            'http_interface': '',
+            'http_interface': '0.0.0.0',
             'http_port': 8069,
             'import_file_maxbytes': 10485760,
             'import_file_timeout': 3,

@@ -252,8 +252,7 @@ class configmanager:
         # HTTP
         group = optparse.OptionGroup(parser, "HTTP Service Configuration")
         group.add_option("--http-interface", dest="http_interface", my_default='',
-                         help="Listen interface address for HTTP services. "
-                              "Keep empty to listen on all interfaces (0.0.0.0)")
+                         help="Listen interface address for HTTP services.")
         group.add_option("-p", "--http-port", dest="http_port", my_default=8069,
                          help="Listen port for the main HTTP service", type="int", metavar="PORT")
         group.add_option("--gevent-port", dest="gevent_port", my_default=8072,
@@ -601,7 +600,7 @@ class configmanager:
         self._load_env_options()
         self._load_cli_options(opt)
         self._load_file_options(self['config'])
-        self._postprocess_options()
+        self._postprocess_options(args is not None)
 
         if opt.save:
             self.save()
@@ -640,7 +639,7 @@ class configmanager:
         if opt.log_handler:
             self._cli_options['log_handler'] = [handler for comma in opt.log_handler for handler in comma]
 
-    def _postprocess_options(self):
+    def _postprocess_options(self, has_args=False):
         self._runtime_options.clear()
 
         # check for mutualy exclusive / dependant options
@@ -652,6 +651,10 @@ class configmanager:
 
         if len(self['db_name']) > 1 and (self['init'] or self['update']):
             self.parser.error("Cannot use -i/--init or -u/--update with multiple databases in the -d/--database/db_name")
+
+        if has_args and not self['http_interface']:
+            self._log(logging.WARNING, "missing --http-interface, using 0.0.0.0 by default, will change to 127.0.0.1 in 20.0")
+            self._runtime_options['http_interface'] = '0.0.0.0'
 
         # ensure default server wide modules are present
         if not self['server_wide_modules']:
