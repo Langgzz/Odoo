@@ -212,4 +212,13 @@ export class AttendeeCalendarModel extends CalendarModel {
         }
         await this.load();
     }
+
+    normalizeRecord(rawRecord) {
+        const normalizedRecord = super.normalizeRecord(rawRecord);
+        if (rawRecord.effective_privacy !== "public") {
+            normalizedRecord.titleIcon = "fa fa-lock";
+            normalizedRecord.titleIconTitle = rawRecord.effective_privacy === "private" ? _t("Private Event") : _t("Internal Event");
+        }
+        return normalizedRecord;
+    }
 }
