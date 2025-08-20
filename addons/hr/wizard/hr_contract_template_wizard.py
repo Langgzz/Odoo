@@ -19,6 +19,7 @@ class HrDepartureWizard(models.TransientModel):
         employee = self.env['hr.employee'].browse(employee_id)
         Version = self.env['hr.version']
         whitelist = Version._get_whitelist_fields_from_template()
+        whitelist.extend(['sign_template_id', 'contract_update_template_id'])
         contract_template_vals = self.contract_template_id.copy_data()[0]
         val_list = {
             field: value
