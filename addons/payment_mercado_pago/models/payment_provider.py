@@ -5,7 +5,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from odoo import _, api, fields, models
-from odoo.exceptions import RedirectWarning
+from odoo.exceptions import RedirectWarning, ValidationError
 from odoo.tools.urls import urljoin
 
 from odoo.addons.payment import utils as payment_utils
@@ -24,9 +24,10 @@ class PaymentProvider(models.Model):
     code = fields.Selection(
         selection_add=[('mercado_pago', "Mercado Pago")], ondelete={'mercado_pago': 'set default'}
     )
+
     # OAuth fields
     mercado_pago_access_token = fields.Char(
-        string="Mercado Pago Access Token", groups='base.group_system',
+        string="Mercado Pago Access Token", groups='base.group_system'
     )
     mercado_pago_access_token_expiry = fields.Datetime(
         string="Mercado Pago Access Token Expiry", groups='base.group_system'
@@ -55,6 +56,21 @@ class PaymentProvider(models.Model):
                 lambda c: c.name in const.SUPPORTED_CURRENCIES
             )
         return supported_currencies
+
+    # === CONSTRAINT METHODS === #
+
+    @api.constrains('state')
+    def _check_mercado_pago_credentials_are_set_before_enabling(self):
+        """ Check that the Mercado Pago credentials are valid when the provider is enabled.
+
+        :raise ValidationError: If the Mercado Pago credentials are not valid.
+        """
+        for provider in self.filtered(lambda p: p.code == 'mercado_pago' and p.state != 'disabled'):
+            if not provider.mercado_pago_access_token:
+                raise ValidationError(_(
+                    "Mercado Pago credentials are missing. Click the \"Connect\" button to set up"
+                    " your account"
+                ))
 
     # === CRUD METHODS === #
 
