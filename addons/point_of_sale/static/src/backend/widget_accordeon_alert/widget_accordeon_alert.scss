@@ -1,0 +1,7 @@
+.accordion-header .accordion-item-chevron > i {
+    transition: transform 0.3s ease;
+}
+
+.accordion-header:not(.collapsed) .accordion-item-chevron > i {
+    transform: rotate(180deg);
+}
