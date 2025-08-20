@@ -9,7 +9,7 @@ import { Deferred } from "@web/core/utils/concurrency";
 import { useEmojiPicker } from "@web/core/emoji_picker/emoji_picker";
 import { QuickReactionMenu } from "@mail/core/common/quick_reaction_menu";
 import { isMobileOS } from "@web/core/browser/feature_detection";
-import { Action } from "./action";
+import { Action, UseActions } from "./action";
 
 const { DateTime } = luxon;
 
@@ -232,6 +232,21 @@ export const messageActionsInternal = {
     },
 };
 
+class UseMessageActions extends UseActions {
+    ActionClass = MessageAction;
+
+    get actions() {
+        const actions = this.transformedActions
+            .filter((action) => action.condition)
+            .sort((a1, a2) => a1.sequence - a2.sequence);
+        if (actions.length > 0) {
+            actions.at(0).isFirst = true;
+            actions.at(-1).isLast = true;
+        }
+        return actions;
+    }
+}
+
 export function useMessageActions() {
     const component = useComponent();
     const transformedActions = messageActionsRegistry
@@ -240,40 +255,6 @@ export function useMessageActions() {
     for (const action of transformedActions) {
         action.setup();
     }
-    const state = useState({
-        moreActions: new Map(),
-        get actions() {
-            const actions = transformedActions
-                .filter((action) => action.condition)
-                .sort((a1, a2) => a1.sequence - a2.sequence);
-            if (actions.length > 0) {
-                actions.at(0).isFirst = true;
-                actions.at(-1).isLast = true;
-            }
-            return actions;
-        },
-        /**
-         * @typedef {Object} MessageMoreActionSpecificDefinition
-         * @property {MessageAction[]|Array<MessageAction[]>} actions
-         */
-        /** @typedef {MessageActionDefinition & MessageMoreActionSpecificDefinition} MoreActionDefinition */
-        /** @param {MoreActionDefinition} [data] */
-        more(data = {}) {
-            let moreAction = state.moreActions.get(data.id);
-            if (moreAction) {
-                moreAction.explicitDefinition.actions = data.actions;
-            } else {
-                moreAction = new MessageAction(component, `more-action:${data.id}`, {
-                    ...data,
-                    dropdown: 1,
-                    icon: data?.icon ?? "oi oi-ellipsis-v",
-                    iconLarge: data?.iconLarge ?? "oi oi-ellipsis-v fa-lg",
-                    isMoreAction: true,
-                });
-                toRaw(state.moreActions).set(data.id, moreAction);
-            }
-            return moreAction;
-        },
-    });
+    const state = useState(new UseMessageActions(component, transformedActions));
     return state;
 }

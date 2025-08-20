@@ -1,4 +1,5 @@
-import { useComponent } from "@odoo/owl";
+import { toRaw, useComponent } from "@odoo/owl";
+import { Reactive } from "@web/core/utils/reactive";
 
 /** @typedef {import("@odoo/owl").Component} Component */
 
@@ -180,5 +181,41 @@ export class Action {
         return typeof this.explicitDefinition.success === "function"
             ? this.explicitDefinition.success.call(this, this._component)
             : this.explicitDefinition.success;
+    }
+}
+
+export class UseActions extends Reactive {
+    ActionClass = Action;
+    moreActions = new Map();
+    component;
+    transformedActions;
+
+    constructor(component, transformedActions) {
+        super();
+        this.component = component;
+        this.transformedActions = transformedActions;
+    }
+
+    /**
+     * @typedef {Object} MoreActionSpecificDefinition
+     * @property {Action[]|Array<Action[]>} actions
+     */
+    /** @typedef {ActionDefinition & MoreActionSpecificDefinition} MoreActionDefinition */
+    /** @param {MoreActionDefinition} [data] */
+    more(data = {}) {
+        let moreAction = this.moreActions.get(data.id);
+        if (moreAction) {
+            moreAction.explicitDefinition.actions = data.actions;
+        } else {
+            moreAction = new this.ActionClass(this.component, `more-action:${data.id}`, {
+                ...data,
+                dropdown: 1,
+                icon: data?.icon ?? "oi oi-ellipsis-v",
+                iconLarge: data?.iconLarge ?? "oi oi-ellipsis-v fa-lg",
+                isMoreAction: true,
+            });
+            toRaw(this.moreActions).set(data.id, moreAction);
+        }
+        return moreAction;
     }
 }
