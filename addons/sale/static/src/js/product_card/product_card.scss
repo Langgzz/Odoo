@@ -1,6 +1,7 @@
 .product-card .card-header img {
-    aspect-ratio: 1;
-    object-fit: contain;
+    aspect-ratio: var(--wsale-product-thumb-aspect-ratio, 1/1);
+    object-fit: cover;
+    object-position: center;
 }
 
 .product-card:hover {
