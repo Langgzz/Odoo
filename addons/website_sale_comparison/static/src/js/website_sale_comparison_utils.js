@@ -55,8 +55,10 @@ function removeComparisonProduct(productId, bus) {
  * @param {EventBus} bus
  */
 function clearComparisonProducts(bus) {
+    const productIds = getComparisonProductIds();
     sessionStorage.removeItem(COMPARISON_PRODUCT_IDS_SESSION_NAME);
     notifyComparisonListeners(bus);
+    enableDisabledProducts(productIds);
 }
 
 /**
@@ -84,7 +86,7 @@ function updateDisabled(el, isDisabled) {
 /**
  * After removing products from comparison, update the disabled button
  */
-function updateDisabledProducts(productIds, ) {
+function enableDisabledProducts(productIds) {
     for (const productId of productIds) {
         const productCompareButton = document.querySelector(
             `.o_add_compare[data-product-product-id="${productId}"]`
@@ -105,5 +107,5 @@ export default {
     clearComparisonProducts: clearComparisonProducts,
     notifyComparisonListeners: notifyComparisonListeners,
     updateDisabled: updateDisabled,
-    updateDisabledProducts: updateDisabledProducts,
+    enableDisabledProducts: enableDisabledProducts,
 };

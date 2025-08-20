@@ -23,6 +23,7 @@ export class ProductComparisonBottomBar extends Component {
 
     /**
      * Load the products to compare from the server.
+     *
      * This method also removes any products that are no longer available from the comparison.
      */
     async _loadProducts() {
@@ -38,6 +39,8 @@ export class ProductComparisonBottomBar extends Component {
         this.state.products.clear();
         productData.forEach((product) => this.state.products.set(product.id, product));
         if (productIds.length > productData.length) {
+            debugger;
+
             comparisonUtils.setComparisonProductIds(this.state.products.keys(), this.props.bus);
         }
     }

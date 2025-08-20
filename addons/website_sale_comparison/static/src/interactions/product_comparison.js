@@ -34,9 +34,7 @@ export class ProductComparison extends Interaction {
                 },
             );
         }
-
         this.position = 0;
-
         // Mini sticky comparison elements
         this.miniStickyEl = null;
         this.mainScrollEl = null;
@@ -108,7 +106,6 @@ export class ProductComparison extends Interaction {
 
         const productIds = comparisonUtils.getComparisonProductIds();
         const comparisonUrl = `/shop/compare?products=${encodeURIComponent(productIds.join(','))}`;
-
         redirect(productIds.length ? comparisonUrl : '/shop');
     }
 
@@ -136,7 +133,8 @@ export class ProductComparison extends Interaction {
      */
     goBack() {
         // Make sure there is a previous page to go back to
-        if (window.history > 2) {
+        if (window.history.length > 2) {
+            debugger;
             window.history.back();
         }
         else {
@@ -148,9 +146,7 @@ export class ProductComparison extends Interaction {
      * Clear all products from the comparison.
      */
     clearAllProducts() {
-        const productIds = comparisonUtils.getComparisonProductIds();
         comparisonUtils.clearComparisonProducts(this.bus);
-        comparisonUtils.updateDisabledProducts(productIds);
     }
 
     //--------------------------------------------------------------------------
