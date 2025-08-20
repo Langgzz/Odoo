@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from datetime import date
+from lxml import etree
 from psycopg2.errors import CheckViolation
 
 from odoo.tests import tagged
@@ -11,11 +12,6 @@ from odoo.tools import mute_logger
 
 @tagged('post_install', '-at_install')
 class TestHrVersion(TransactionCase):
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-
     def test_dates_constraints(self):
         employee = self.env['hr.employee'].create({
             'name': 'John Doe',
