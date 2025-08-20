@@ -330,6 +330,21 @@ export class Message extends Component {
         );
     }
 
+    get onRightSwipe() {
+        if (
+            this.hasTouch() &&
+            (this.props.thread?.eq(this.store.inbox) ||
+                (this.env.inChatter && this.props.message.needaction))
+        ) {
+            return {
+                action: () => this.message.setDone(),
+                bgColor: "bg-success",
+                icon: "fa-check-circle",
+            };
+        }
+        return undefined;
+    }
+
     get translatedFromText() {
         return _t("(Translated from: %(language)s)", { language: this.message.translationSource });
     }

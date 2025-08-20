@@ -27,6 +27,16 @@ export function messageActionOpenFullComposer(title, context, component) {
     });
 }
 
+registerMessageAction("move-to-inbox", {
+    /** @param {import("@mail/core/common/message").Message} component */
+    condition: (component) =>
+        component.props.message.canMoveToInbox(component.props.thread, component.env.inChatter),
+    icon: "fa fa-eye-slash",
+    iconLarge: "fa fa-lg fa-eye-slash",
+    name: _t("Mark as Unread"),
+    onSelected: (component) => component.props.message.moveToInbox(component.env.inChatter),
+    sequence: 40,
+});
 registerMessageAction("reply-all", {
     condition: (component) => component.props.message.canReplyAll(component.props.thread),
     icon: "fa fa-reply",
