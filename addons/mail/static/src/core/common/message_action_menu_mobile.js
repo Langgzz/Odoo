@@ -11,6 +11,7 @@ export class MessageActionMenuMobile extends Component {
         "thread?",
         "isFirstMessage?",
         "messageToReplyTo?",
+        "onClickToggleTranslation?",
         "openReactionMenu?",
         "state",
     ];
@@ -22,6 +23,7 @@ export class MessageActionMenuMobile extends Component {
         this.modalRef = useChildRef();
         this.messageActions = useMessageActions();
         this.onClickModal = this.onClickModal.bind(this);
+        this.onClickToggleTranslation = this.props.onClickToggleTranslation?.bind(this);
         onMounted(() => {
             this.modalRef.el.addEventListener("click", this.onClickModal);
         });

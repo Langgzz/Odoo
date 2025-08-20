@@ -475,6 +475,7 @@ export class Message extends Component {
                 thread: this.props.thread,
                 isFirstMessage: this.props.isFirstMessage,
                 messageToReplyTo: this.props.messageToReplyTo,
+                onClickToggleTranslation: async () => await this.onClickToggleTranslation(),
                 openReactionMenu: () => this.openReactionMenu(),
                 state: this.state,
             },

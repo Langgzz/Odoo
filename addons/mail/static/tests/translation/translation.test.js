@@ -1,9 +1,11 @@
-import { describe, test } from "@odoo/hoot";
+import { describe, expect, test } from "@odoo/hoot";
+import { mockUserAgent } from "@odoo/hoot-mock";
 import {
     assertSteps,
     click,
     contains,
     defineMailModels,
+    hover,
     onRpcBefore,
     openFormView,
     start,
@@ -11,6 +13,8 @@ import {
     step,
 } from "@mail/../tests/mail_test_helpers";
 import { serverState } from "@web/../tests/web_test_helpers";
+
+import { isMobileOS } from "@web/core/browser/feature_detection";
 
 describe.current.tags("desktop");
 defineMailModels();
@@ -41,7 +45,11 @@ test("Toggle display of original/translated version of chatter message", async (
     await contains("[title='Revert']");
     await click("[title='Revert']");
     await contains(".o-mail-Message", { text: "Al mal tiempo, buena cara." });
-    await click("[title='Translate']");
+    mockUserAgent("Chrome/0.0.0 Android (OdooMobile; Linux; Android 13; Odoo TestSuite)");
+    expect(isMobileOS()).toBe(true);
+    await hover(".o-mail-Message-actions");
+    await click("[title='Expand']");
+    await click("span", { text: "Translate" });
     // The translation button should not trigger more than one external request for a single message.
     await assertSteps(["Request"]);
 });
