@@ -1,6 +1,7 @@
 .o-mail-ActionList-group {
     &.o-inline {
         gap: 1px;
+        padding: 1px;
     }
     &:not(.o-inline) {
         gap: 1px;
@@ -24,16 +25,25 @@
             color: darken($success, 5%) !important;
         }
 
-        &:not(.o-odooControlPanelSwitchStyle) {
+        &:not(.o-hasBtnBg) {
             background-color: inherit;
+
+            &:active {
+                background-color: inherit !important;
+            }
         }
 
         &.o-inline {
             i {
                 opacity: 35%;
             }
-            &.o-odooControlPanelSwitchStyle i {
-                opacity: var(--mail-ActionList-buttonInlineIconOpacity, 65%);
+            &.o-hasBtnBg {
+                i {
+                    opacity: var(--mail-ActionList-buttonInlineIconOpacity, 65%);
+                }
+                &.active i {
+                    opacity: 85%;
+                }
             }
         }
         &:not(.o-inline) i {
@@ -60,12 +70,21 @@
                 background-color: $dropdown-link-hover-bg !important;
             }
             &.o-danger {
-                background-color: var(--mail-ActionList-dangerBgColor, rgba($danger, .75)) !important;
+                background-color: var(--mail-ActionList-dangerBgColor, mix($danger, $white, 75%)) !important;
+
+                &.o-simulateDarkTheme {
+                    background-color: saturate(lighten($danger, 5%), 20%) !important;
+                }
+
                 color: white !important;
             }
             &.o-success {
-                background-color: var(--mail-ActionList-successBgColor, rgba($success, .6)) !important;
+                background-color: var(--mail-ActionList-successBgColor, mix($success, $o-view-background-color, 65%)) !important;
                 color: white !important;
+
+                &.o-simulateDarkTheme {
+                    background-color: saturate($success, 20%) !important;
+                }
             }
             z-index: 2 !important;
             i {

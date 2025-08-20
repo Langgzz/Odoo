@@ -21,10 +21,9 @@ registerThreadAction("livechat-status", {
     condition(component) {
         return component.thread?.channel_type === "livechat" && !component.thread.livechat_end_dt;
     },
-    dropdown: {
-        template: "im_livechat.LivechatStatusAction",
-        menuClass: "p-0 m-0 o-rounded-bubble",
-    },
+    dropdown: 1,
+    dropdownMenuClass: "p-0 m-0 o-rounded-bubble",
+    dropdownTemplate: "im_livechat.LivechatStatusAction",
     panelOuterClass: "o-livechat-ChannelInfoList bg-inherit",
     icon: (component) => {
         const btn = component.store.livechatStatusButtons.find(

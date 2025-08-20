@@ -1,10 +1,10 @@
-import { useSubEnv, useComponent, useState } from "@odoo/owl";
+import { useSubEnv, useComponent, useState, toRaw } from "@odoo/owl";
 
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { SearchMessagesPanel } from "@mail/core/common/search_messages_panel";
 import { markEventHandled } from "@web/core/utils/misc";
-import { Action } from "./action";
+import { Action, UseActions } from "./action";
 
 export const threadActionsRegistry = registry.category("mail.thread/actions");
 
@@ -238,7 +238,7 @@ class ThreadAction extends Action {
     }
 
     set partition(partition) {
-        this.explicitDefinition._partition = partition;
+        toRaw(this.explicitDefinition)._partition = partition;
     }
 
     get sequenceGroup() {
@@ -267,7 +267,7 @@ class ThreadAction extends Action {
     }
 
     set sidebar(sidebar) {
-        this._sidebar = sidebar;
+        toRaw(this)._sidebar = sidebar;
     }
 
     get sidebarSequence() {
@@ -303,6 +303,66 @@ function makeContextualAction(action, ctx) {
     return Object.assign(Object.create(action), ctx);
 }
 
+class UseThreadActions extends UseActions {
+    ActionClass = ThreadAction;
+    actionStack = [];
+    activeAction = null;
+
+    get actions() {
+        return this.transformedActions
+            .filter((action) => action.condition && action.sequence !== undefined)
+            .map((action) => makeContextualAction(action, { partition: false, sidebar: false }))
+            .sort((a1, a2) => a1.sequence - a2.sequence);
+    }
+
+    get sidebarActions() {
+        const actions = this.transformedActions
+            .filter((action) => action.condition && action.sidebarSequence !== undefined)
+            .sort((action1, action2) => action1.sidebarSequence - action2.sidebarSequence)
+            .map((action) => makeContextualAction(action, { partition: false, sidebar: true }));
+        const groups = {};
+        for (const a of actions) {
+            if (!(a.sidebarSequenceGroup in groups)) {
+                groups[a.sidebarSequenceGroup] = [];
+            }
+            groups[a.sidebarSequenceGroup].push(a);
+        }
+        const sortedGroups = Object.entries(groups).sort(([g1, g2]) => g1 - g2);
+        for (const [, actions] of sortedGroups) {
+            actions.sort((a1, a2) => a1.sidebarSequence - a2.sidebarSequence);
+        }
+        return sortedGroups.map(([g1, actions]) => actions);
+    }
+
+    get partition() {
+        const actions = this.transformedActions
+            .filter((action) => action.condition && action.partition)
+            .map((action) => makeContextualAction(action, { partition: true, sidebar: false }));
+        const quick = actions
+            .filter((a) => a.sequenceQuick)
+            .sort((a1, a2) => a1.sequenceQuick - a2.sequenceQuick);
+        const grouped = actions.filter((a) => a.sequenceGroup);
+        const groups = {};
+        for (const a of grouped) {
+            if (!(a.sequenceGroup in groups)) {
+                groups[a.sequenceGroup] = [];
+            }
+            groups[a.sequenceGroup].push(a);
+        }
+        const sortedGroups = Object.entries(groups).sort(
+            ([groupId1], [groupId2]) => groupId1 - groupId2
+        );
+        for (const [, actions] of sortedGroups) {
+            actions.sort((a1, a2) => a1.sequence - a2.sequence);
+        }
+        const group = sortedGroups.map(([groupId, actions]) => actions);
+        const other = actions
+            .filter((a) => !a.sequenceQuick && !a.sequenceGroup)
+            .sort((a1, a2) => a1.sequence - a2.sequence);
+        return { quick, group, other };
+    }
+}
+
 export function useThreadActions() {
     const component = useComponent();
     const transformedActions = threadActionsRegistry
@@ -311,60 +371,5 @@ export function useThreadActions() {
     for (const action of transformedActions) {
         action.setup();
     }
-    const state = useState({
-        get actions() {
-            return transformedActions
-                .filter((action) => action.condition && action.sequence !== undefined)
-                .map((action) => makeContextualAction(action, { partition: false, sidebar: false }))
-                .sort((a1, a2) => a1.sequence - a2.sequence);
-        },
-        get sidebarActions() {
-            const actions = transformedActions
-                .filter((action) => action.condition && action.sidebarSequence !== undefined)
-                .sort((action1, action2) => action1.sidebarSequence - action2.sidebarSequence)
-                .map((action) => makeContextualAction(action, { partition: false, sidebar: true }));
-            const groups = {};
-            for (const a of actions) {
-                if (!(a.sidebarSequenceGroup in groups)) {
-                    groups[a.sidebarSequenceGroup] = [];
-                }
-                groups[a.sidebarSequenceGroup].push(a);
-            }
-            const sortedGroups = Object.entries(groups).sort(([g1, g2]) => g1 - g2);
-            for (const [, actions] of sortedGroups) {
-                actions.sort((a1, a2) => a1.sidebarSequence - a2.sidebarSequence);
-            }
-            return sortedGroups.map(([g1, actions]) => actions);
-        },
-        get partition() {
-            const actions = transformedActions
-                .filter((action) => action.condition && action.partition)
-                .map((action) => makeContextualAction(action, { partition: true, sidebar: false }));
-            const quick = actions
-                .filter((a) => a.sequenceQuick)
-                .sort((a1, a2) => a1.sequenceQuick - a2.sequenceQuick);
-            const grouped = actions.filter((a) => a.sequenceGroup);
-            const groups = {};
-            for (const a of grouped) {
-                if (!(a.sequenceGroup in groups)) {
-                    groups[a.sequenceGroup] = [];
-                }
-                groups[a.sequenceGroup].push(a);
-            }
-            const sortedGroups = Object.entries(groups).sort(
-                ([groupId1], [groupId2]) => groupId1 - groupId2
-            );
-            for (const [, actions] of sortedGroups) {
-                actions.sort((a1, a2) => a1.sequence - a2.sequence);
-            }
-            const group = sortedGroups.map(([groupId, actions]) => actions);
-            const other = actions
-                .filter((a) => !a.sequenceQuick && !a.sequenceGroup)
-                .sort((a1, a2) => a1.sequence - a2.sequence);
-            return { quick, group, other };
-        },
-        actionStack: [],
-        activeAction: null,
-    });
-    return state;
+    return useState(new UseThreadActions(component, transformedActions));
 }

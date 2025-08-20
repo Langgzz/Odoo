@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
 <t t-name="mail.DiscussSearch">
     <div class="o-mail-DiscussSearch d-flex align-items-center gap-1" t-attf-class="{{ props.class }}" t-ref="root">
-        <Dropdown t-if="store.discuss.isSidebarCompact and !ui.isSmall" state="searchFloating" position="'right-start'" menuClass="'o-mail-DiscussSidebar-floatingMenu o-discuss-dropdownMenu border-secondary mx-2 my-0 min-w-0'" manual="true">
+        <Dropdown t-if="store.discuss.isSidebarCompact and !ui.isSmall" state="searchFloating" position="'right-start'" menuClass="'o-mail-DiscussSidebar-floatingMenu mx-2 my-0 min-w-0 ' + store.discussDropdownMenuClass(this)" manual="true">
             <button class="o-mail-DiscussSearch-searchBtn btn btn-light d-flex align-items-center justify-content-center border-0 px-1 mx-2 opacity-75 bg-transparent" t-on-click="onClickSearchConversations" t-ref="search-btn"><i class="fa fa-fw fa-search"/></button>
             <t t-set-slot="content">
                 <div class="px-2" t-ref="search-floating">
