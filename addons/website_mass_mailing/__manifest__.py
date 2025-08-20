@@ -27,11 +27,20 @@ On a simple click, your visitors can subscribe to mailing lists managed in the E
         ],
         'website.website_builder_assets': [
             'website_mass_mailing/static/src/js/mass_mailing_form_editor.js',
+<<<<<<< cf849a18183cc15e7310d82d5d034b8a7b600c82
             'website_mass_mailing/static/src/website_builder/**/*',
             ('remove', 'website_mass_mailing/static/src/website_builder/**/*.inside.scss'),
         ],
         'website.assets_edit_frontend': [
             'website_mass_mailing/static/src/website_builder/mailing_list_subscribe_option.inside.scss',
+||||||| de50d04a4db0df0b800ffcb516c2e933a35b50da
+            'website_mass_mailing/static/src/scss/website_mass_mailing_edit_mode.scss',
+            'website_mass_mailing/static/src/snippets/s_popup/options.js',
+=======
+            'website_mass_mailing/static/src/scss/website_mass_mailing_edit_mode.scss',
+            'website_mass_mailing/static/src/snippets/s_popup/options.js',
+            'website_mass_mailing/static/src/snippets/s_website_form/options.js',
+>>>>>>> e6a67271b96faef516315778196157beb1316f78
         ],
         'web.assets_tests': [
             'website_mass_mailing/static/tests/tours/**/*',
