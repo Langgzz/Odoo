@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from odoo import fields, models, api
 
 
@@ -6,6 +8,29 @@ class SmsSms(models.Model):
 
     sms_twilio_sid = fields.Char(related="sms_tracker_id.sms_twilio_sid", depends=['sms_tracker_id'])
     record_company_id = fields.Many2one('res.company', 'Company', ondelete='set null')
+
+    # CRUD
+    # ------------------------------------------------------------
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            vals['record_company_id'] = vals.get('record_company_id') or self.env.company.id  # TODO RIGR in master: move this field to SmsSms, and populate it via vals_list from all flows
+        return super().create(vals_list)
+
+    # SEND
+    # ------------------------------------------------------------
+
+    def _split_by_api(self):
+        # override to handle twilio or IAP choice, which is company dependent
+        # even twilio accounts may differ between companies
+        sms_by_company = defaultdict(lambda: self.env['sms.sms'])  # TODO RIGR: in master, let's be smarter and group by provider/twilio account (e.g.: IAP/twilio1/twilio2)
+        for sms in self:
+            sms_by_company[sms._get_sms_company()] += sms
+        for company, company_sms in sms_by_company.items():
+            sms_api = company._get_sms_api_class()(self.env)
+            sms_api._set_company(company)
+            yield sms_api, company_sms
 
     def _get_sms_company(self):
         return self.mail_message_id.record_company_id or self.record_company_id or super()._get_sms_company()
@@ -32,9 +57,3 @@ class SmsSms(models.Model):
             sms = grouped_self.get(result.get('uuid'))
             if sms and sms.sms_tracker_id and result.get('sms_twilio_sid'):
                 sms.sms_tracker_id.sms_twilio_sid = result['sms_twilio_sid']
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        for vals in vals_list:
-            vals['record_company_id'] = vals.get('record_company_id') or self.env.company.id  # TODO RIGR in master: move this field to SmsSms, and populate it via vals_list from all flows
-        return super().create(vals_list)
