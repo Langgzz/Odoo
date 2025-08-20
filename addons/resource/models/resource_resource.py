@@ -1,13 +1,16 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+import babel
 from collections import defaultdict
 from dateutil.relativedelta import relativedelta
+from datetime import datetime, timedelta, time
 from pytz import timezone
 
 from odoo import api, fields, models
 from odoo.addons.base.models.res_partner import _tz_get
+from odoo.tools import get_lang
 from odoo.tools.intervals import Intervals
-from odoo.tools.date_utils import localized, to_timezone
+from odoo.tools.date_utils import localized, to_timezone, weeknumber
 
 
 class ResourceResource(models.Model):
@@ -223,3 +226,132 @@ class ResourceResource(models.Model):
         """
         self.ensure_one()
         return self._is_fully_flexible() or (self.calendar_id and self.calendar_id.flexible_hours)
+
+    ####################### Section Methods only for planning and project apps #######################
+
+    def _get_flexible_resources_default_work_intervals(self, start, end):
+        assert start.tzinfo and end.tzinfo
+
+        start_date = start.date()
+        end_date = end.date()
+        res = {}
+
+        resources_per_tz = defaultdict(list)
+        for resource in self:
+            resources_per_tz[timezone((resource or self.env.user).tz)].append(resource)
+
+        for tz, resources in resources_per_tz.items():
+            start = start_date
+            ranges = []
+            while start <= end_date:
+                start_datetime = tz.localize(datetime.combine(start, datetime.min.time()))
+                end_datetime = tz.localize(datetime.combine(start, datetime.max.time()))
+                ranges.append((start_datetime, end_datetime, self.env['resource.calendar.attendance']))
+                start += timedelta(days=1)
+
+            for resource in resources:
+                res[resource.id] = Intervals(ranges)
+
+        return res
+
+    def _get_flexible_resources_calendars_validity_within_period(self, start, end):
+        assert start.tzinfo and end.tzinfo
+        resource_default_work_intervals = self._get_flexible_resources_default_work_intervals(start, end)
+
+        calendars_within_period_per_resource = defaultdict(lambda: defaultdict(Intervals))  # keys are [resource id:integer][calendar:self.env['resource.calendar']]
+        for resource in self:
+            if not resource._is_fully_flexible():
+                calendars_within_period_per_resource[resource.id][resource.calendar_id.id] = resource_default_work_intervals[resource.id]
+
+        return calendars_within_period_per_resource
+
+    def _format_leave(self, leave, tz, resource_hours_per_day, resource_hours_per_week, resource_id, resources_max_hours_per_day, ranges_to_remove, locale):
+        leave_start_day = leave[0].date()
+        leave_end_day = leave[1].date()
+
+        while leave_start_day <= leave_end_day:
+            hours = resources_max_hours_per_day.get(resource_id, 0.0)
+            resource_hours_per_day[resource_id][leave_start_day] -= hours
+            year_and_week = weeknumber(babel.Locale.parse(locale), leave_start_day)
+            resource_hours_per_week[resource_id][year_and_week] -= hours
+            range_start_datetime =  tz.localize(datetime.combine(leave_start_day, datetime.min.time()))
+            range_end_datetime =  tz.localize(datetime.combine(leave_start_day, datetime.max.time()))
+            ranges_to_remove.append((range_start_datetime, range_end_datetime, self.env['resource.calendar.attendance']))
+            leave_start_day += timedelta(days=1)
+
+    def _get_year_week(self, start_date, locale):
+        return weeknumber(
+            babel.Locale.parse(locale),
+            start_date,
+        )
+
+    def _get_flexible_resource_valid_work_intervals(self, start, end):
+        if not self:
+            return {}, {}, {}, None, None
+
+        assert not any(not record._is_flexible() for record in self)
+        assert start.tzinfo and end.tzinfo
+
+        start_day, end_day = start.date(), end.date()
+        week_start_date, week_end_date = start, end
+        locale = get_lang(self.env).code
+        start_year, start_week = self._get_year_week(week_start_date, locale)
+        end_year, end_week = self._get_year_week(week_end_date, locale)
+
+        # find first day of start_week and last day of end_week (max 7 iterations)
+        while self._get_year_week(week_start_date - relativedelta(days=1), locale) == (start_year, start_week):
+            week_start_date -= relativedelta(days=1)
+
+        while self._get_year_week(week_end_date + relativedelta(days=1), locale) == (end_year, end_week):
+            week_end_date += relativedelta(days=1)
+
+        calendar_resources = defaultdict(lambda: self.env['resource.resource'])
+        resource_work_intervals = defaultdict(Intervals)
+
+        resource_calendar_validity_intervals = self._get_flexible_resources_calendars_validity_within_period(week_start_date, week_end_date)
+        for resource in self:
+            # For each resource, retrieve its calendar and their validity intervals
+            for calendar in resource_calendar_validity_intervals[resource.id]:
+                calendar_resources[calendar] |= resource
+
+        for calendar, resources in calendar_resources.items():
+            # For each calendar used by the resources, retrieve the work intervals for every resources using it
+            for resource in resources:
+                # Make the conjunction between work intervals and calendar validity
+                resource_work_intervals[resource.id] |= resource_calendar_validity_intervals[resource.id][calendar]
+
+        leave_intervals = self.env['resource.calendar']._leave_intervals_batch(start, end, self, any_calendar=True)
+        resources_max_hours_per_day = {resource.id: resource.calendar_id.hours_per_day for resource in self}
+
+        resource_hours_per_day = defaultdict(lambda: defaultdict(float))
+        resource_hours_per_week = defaultdict(lambda: defaultdict(float))
+        locale = get_lang(self.env).code
+
+        for resource in self.filtered(lambda r: not r._is_fully_flexible()):
+            for interval in resource_work_intervals.get(resource.id, Intervals())._items:
+                assert(interval[0].date() == interval[1].date()) # thanks to default periods structure
+                day = interval[0].date()
+                if day not in resource_hours_per_day[resource.id]: # custom timeoff can divide the day to > 1 intervals => should be counted 1 time
+                    if day >= start_day and day <= end_day:
+                        resource_hours_per_day[resource.id][day] += resource.calendar_id.hours_per_day
+
+                    year_and_week = weeknumber(babel.Locale.parse(locale), day)
+                    if year_and_week not in resource_hours_per_week[resource.id]:
+                        resource_hours_per_week[resource.id][year_and_week] = resource.calendar_id.full_time_required_hours
+
+        for resource_id, leaves in leave_intervals.items():
+            if not resource_id:
+                continue
+
+            ranges_to_remove = []
+            for leave in leaves._items:
+                self._format_leave(leave, timezone(resource.tz), resource_hours_per_day, resource_hours_per_week, resource_id, resources_max_hours_per_day, ranges_to_remove, locale)
+
+            resource_work_intervals[resource_id] -= Intervals(ranges_to_remove)
+
+        for resource, work_intervals in resource_work_intervals.items():
+            resource_work_intervals[resource] = work_intervals & Intervals([(start, end, self.env['resource.calendar.attendance'])])
+
+        return resource_work_intervals, resource_hours_per_day, resource_hours_per_week, week_start_date, week_end_date
+
+    ####################### End Section Methods only for planning and project apps ###################
