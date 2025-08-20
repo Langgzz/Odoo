@@ -463,11 +463,15 @@ class DiscussChannel(models.Model):
                 return field_description.field_name
             return field_description
 
+        def get_field_value(channel, field_description):
+            access_with_sudo = isinstance(field_description, Store.Attr) and field_description.sudo
+            return channel.sudo(access_with_sudo)[get_field_name(field_description)]
+
         def get_vals(channel):
             return {
                 subchannel: {
                     get_field_name(field_description): (
-                        channel[get_field_name(field_description)],
+                        get_field_value(channel, field_description),
                         field_description,
                     )
                     for field_description in field_descriptions
