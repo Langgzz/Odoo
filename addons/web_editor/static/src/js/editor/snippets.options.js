@@ -7869,8 +7869,9 @@ registry.BackgroundToggler = SnippetOptionWidget.extend({
         if (!widgetValue) {
             // When background image with position "Repeat pattern" is removed,
             // remove background size to avoid repeating gradient
-            this.$target[0].style.backgroundSize = "";
-            this.$target[0].classList.remove("o_bg_img_opt_repeat");
+            const targetEl = this.$target[0];
+            targetEl.style.removeProperty("background-size");
+            targetEl.classList.remove("o_bg_img_opt_repeat");
             this.$target.find('> .o_we_bg_filter').remove();
             // TODO: use setWidgetValue instead of calling background directly when possible
             const [bgImageWidget] = this._requestUserValueWidgets('bg_image_opt');
@@ -8654,6 +8655,37 @@ registry.BackgroundPosition = SnippetOptionWidget.extend({
         // Set image size to "100px" for repeating, and "cover" for gradient.
         // Ensures gradient doesn’t repeat while image does.
         this.$target[0].style.backgroundSize = widgetValue !== "repeat-pattern" ? "" : "100px, cover";
+    },
+    /**
+     * @override
+     */
+    setTarget: function () {
+        // When the target is changed we need to transfer background-position
+        // related properties from old target to the new one.
+        const oldTargetEl = this.$target[0];
+        const computedStyles = getComputedStyle(oldTargetEl);
+        const oldBgImage = computedStyles.getPropertyValue("background-image");
+        if (
+            !oldBgImage ||
+            oldBgImage === "none" ||
+            !oldTargetEl.classList.contains("o_bg_img_opt_repeat")
+        ) {
+            return this._super(...arguments);
+        }
+        // Transfer only the first layer size when multiple backgrounds exist
+        const oldBgSize = computedStyles.getPropertyValue("background-size").split(",")[0].trim();
+        oldTargetEl.classList.remove("o_bg_img_opt_repeat");
+        oldTargetEl.style.removeProperty("background-size");
+        this._super(...arguments);
+        const newTargetEl = this.$target[0];
+        newTargetEl.classList.add("o_bg_img_opt_repeat");
+        // If the new target contains a gradient background, append "cover" to
+        // the background-size so the gradient doesn’t repeat.
+        const hasGradient = getComputedStyle(newTargetEl)
+            .getPropertyValue("background-image")
+            .includes("gradient");
+        const newBgSize = hasGradient ? `${oldBgSize}, cover` : oldBgSize;
+        newTargetEl.style.setProperty("background-size", newBgSize);
     },
     /**
      * Saves current background position and enables overlay.
