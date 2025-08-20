@@ -1,0 +1,27 @@
+from odoo import models
+
+
+class AccountMove(models.Model):
+    _inherit = "account.move"
+
+    def _get_name_invoice_report(self):
+        self.ensure_one()
+        if self.company_id.country_code == 'AE':
+            return 'l10n_ae.l10n_ae_report_invoice_document'
+        return super()._get_name_invoice_report()
+
+    def l10n_gcc_get_invoice_title(self):
+        self.ensure_one()
+        if self.company_id.country_code == 'AE':
+            if self._l10n_ae_is_simplified():
+                return self.env._('Simplified Tax Invoice')
+
+            return self.env._('Tax Invoice')
+
+        return super().l10n_gcc_get_invoice_title()
+
+    def _l10n_ae_is_simplified(self):
+        """Returns True if the customer is an individual, i.e: The invoice is B2C"""
+        self.ensure_one()
+        return not self.partner_id.vat
+
