@@ -320,6 +320,13 @@
                                 </kanban>
                             </field>
                         </page>
+                        <page name="page_options" string="Options">
+                            <group>
+                                <group>
+                                    <field name="description" string="Calendar Description" placeholder="Add description" readonly="not user_can_edit"/>
+                                </group>
+                            </group>
+                        </page>
                     </notebook>
                 </sheet>
                 <chatter/>
