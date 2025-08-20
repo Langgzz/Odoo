@@ -337,7 +337,10 @@
                                         t-set="combination_info"
                                         t-value="product._get_combination_info_variant()"
                                     />
-                                    <div class="product_summary d-flex flex-column h-100">
+                                    <div
+                                        id="o_comparelist_product_name"
+                                        class="product_summary d-flex flex-column h-100"
+                                    >
                                         <a t-att-href="product.website_url">
                                             <h6 t-out="product.display_name"/>
                                         </a>
@@ -364,9 +367,11 @@
                                             </small>
                                         </span>
                                         <div class="mt-auto pt-3">
-                                            <a t-if="combination_info['prevent_zero_price_sale']"
-                                               t-att-href="website.contact_us_button_url + '?subject=' + combination_info['display_name']"
-                                               class="btn btn-primary btn_cta">
+                                            <a
+                                                t-if="combination_info['prevent_zero_price_sale']"
+                                                t-att-href="website.contact_us_button_url + '?subject=' + combination_info['display_name']"
+                                                class="btn btn-primary btn_cta"
+                                            >
                                                Contact Us
                                             </a>
                                             <button
@@ -400,7 +405,7 @@
                                         t-as="product"
                                         class="o_wsale_compare_table_column d-flex flex-column flex-shrink-0"
                                     >
-                                        <div>
+                                        <div id="o_comparelist_attribute">
                                             <t t-if="attrib_categories[category][attribute][product]">
                                                 <div
                                                     class="small text-muted"

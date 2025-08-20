@@ -21,7 +21,7 @@ export class ProductRow extends Component {
      */
     removeProduct() {
         comparisonUtils.removeComparisonProduct(this.props.id, this.props.bus);
-        comparisonUtils.updateDisabled(this.props.id, false);
+        comparisonUtils.enableDisabledProducts([this.props.id], false);
     }
 
     /**

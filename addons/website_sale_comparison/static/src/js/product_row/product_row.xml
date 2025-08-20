@@ -5,7 +5,10 @@
             class="d-flex align-items-start gap-2 flex-grow-1 text-truncate"
             name="product_comparison_popover_row"
         >
-            <a t-att-href="props.website_url" class="d-flex gap-2 flex-grow-1 text-truncate text-decoration-none">
+            <a
+                t-att-href="props.website_url"
+                class="d-flex gap-2 flex-grow-1 text-truncate text-decoration-none"
+            >
                 <img
                     t-att-src="props.image_url"
                     class="o_image_40_cover border rounded"

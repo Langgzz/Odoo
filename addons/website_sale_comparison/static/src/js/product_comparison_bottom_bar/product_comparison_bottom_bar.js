@@ -1,4 +1,4 @@
-import { Component, onWillStart, onWillDestroy, useState } from '@odoo/owl';
+import { Component, onWillStart, useState } from '@odoo/owl';
 import { rpc } from '@web/core/network/rpc';
 import { useBus } from '@web/core/utils/hooks';
 import { formatCurrency } from '@web/core/currency';
@@ -35,14 +35,8 @@ export class ProductComparisonBottomBar extends Component {
         const productData = await rpc('/shop/compare/get_product_data', {
             product_ids: productIds,
         });
-
         this.state.products.clear();
         productData.forEach((product) => this.state.products.set(product.id, product));
-        if (productIds.length > productData.length) {
-            debugger;
-
-            comparisonUtils.setComparisonProductIds(this.state.products.keys(), this.props.bus);
-        }
     }
 
     /**

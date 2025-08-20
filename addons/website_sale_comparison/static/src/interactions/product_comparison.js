@@ -132,14 +132,20 @@ export class ProductComparison extends Interaction {
      * Go back to previous page.
      */
     goBack() {
-        // Make sure there is a previous page to go back to
-        if (window.history.length > 2) {
-            debugger;
-            window.history.back();
-        }
-        else {
-            window.location.href = '/shop';
-        }
+        // Store current URL to detect if back navigation worked
+        const currentUrl = window.location.href;
+
+        // Try to go back
+        window.history.back();
+
+        // Fallback: if we're still on the same page after a short delay, redirect to shop
+        // Happens when a user removes products the url changes therefore it goes back to adding
+        // the removed products.
+        setTimeout(() => {
+            if (window.location.href === currentUrl) {
+                window.location.href = '/shop';
+            }
+        }, 100);
     }
 
     /**
