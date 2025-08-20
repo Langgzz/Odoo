@@ -281,7 +281,7 @@ def delete_iot_handlers():
         filenames = [
             f"odoo/addons/iot_drivers/iot_handlers/{file.relative_to(iot_handlers)}"
             for file in iot_handlers.glob('**/*')
-            if file.is_file()
+            if file.is_file() and file.stem != '__init__'
         ]
         unlink_file(*filenames)
         _logger.info("Deleted old IoT handlers")
@@ -299,6 +299,9 @@ def download_iot_handlers(auto=True, server_url=None):
     :param auto: If True, the download will depend on the parameter set in the database
     :param server_url: The URL of the connected Odoo database (provided by decorator).
     """
+    if not get_conf('custom_handlers'):
+        return
+    _logger.info('Custom handlers option enabled, downloading handlers from db')
     etag = get_conf('iot_handlers_etag')
     try:
         response = requests.post(
@@ -332,31 +335,12 @@ def download_iot_handlers(auto=True, server_url=None):
     path = path_file('odoo', 'addons', 'iot_drivers', 'iot_handlers')
     with writable():
         zip_file.extractall(path)
+    odoo_restart()  # Restart Odoo to load the new handlers
 
 
 def compute_iot_handlers_addon_name(handler_kind, handler_file_name):
-    return "odoo.addons.iot_drivers.iot_handlers.{handler_kind}.{handler_name}".\
+    return "odoo.addons.iot_drivers.iot_handlers.{handler_kind}.{handler_name}". \
         format(handler_kind=handler_kind, handler_name=handler_file_name.removesuffix('.py'))
-
-
-def load_iot_handlers():
-    """
-    This method loads local files: 'odoo/addons/iot_drivers/iot_handlers/drivers' and
-    'odoo/addons/iot_drivers/iot_handlers/interfaces'
-    And execute these python drivers and interfaces
-    """
-    for directory in ['interfaces', 'drivers']:
-        path = file_path(f'iot_drivers/iot_handlers/{directory}')
-        filesList = list_file_by_os(path)
-        for file in filesList:
-            spec = util.spec_from_file_location(compute_iot_handlers_addon_name(directory, file), str(Path(path).joinpath(file)))
-            if spec:
-                module = util.module_from_spec(spec)
-                try:
-                    spec.loader.exec_module(module)
-                except Exception:
-                    _logger.exception('Unable to load handler file: %s', file)
-    reset_cached_properties(http.root)
 
 
 def list_file_by_os(file_list):
