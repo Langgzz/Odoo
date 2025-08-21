@@ -81,12 +81,21 @@ test("Translate should be disabled if selection spans across non editable conten
     expect(".o-we-toolbar [name='translate']").not.toHaveAttribute("disabled");
 });
 
-test("Translate should be disabled if selection spans across non editable content or unsplittable (3)", async () => {
+test.todo("should not open toolbar when selection contains contenteditable false", async () => {
     await setupEditor('<div contenteditable="false">a[b</div><div>c]d</div>');
     await animationFrame();
+<<<<<<< b3ede1c3df166aeb5eba2e991d35ec38fe58b131
     await tick();
     await expandToolbar();
     expect(".o-we-toolbar [name='translate']").toHaveAttribute("disabled");
+||||||| 894ab7bb68791d102e5c5b9c99a996e73b6acbaf
+    await tick();
+    await click('button[name="expand_toolbar"]');
+    await animationFrame();
+    expect(".o-we-toolbar [name='translate']").toHaveAttribute("disabled");
+=======
+    expect(".o-we-toolbar").toHaveCount(0);
+>>>>>>> ed86a812a21eceb98b1e19f2efc6c7f58c41a2c1
 });
 
 test("Translate should be disabled if selection spans across non editable content or unsplittable (4)", async () => {
