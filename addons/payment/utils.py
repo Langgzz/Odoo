@@ -168,7 +168,6 @@ def to_minor_currency_units(major_amount, currency, arbitrary_decimal_number=Non
         float_round(major_amount * (10**decimal_number), precision_digits=0, rounding_method='DOWN')
     )
 
-
 # Partner values formatting
 
 def format_partner_address(address1="", address2=""):
