@@ -557,3 +557,16 @@ class HrVersion(models.Model):
         self.ensure_one()
         self_sudo = self.sudo()
         return self_sudo.structure_type_id and self_sudo.structure_type_id.country_id.code == country_code
+
+    def action_open_employee_version(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Employee Form View'),
+            'res_model': 'hr.employee',
+            'view_mode': 'form',
+            'views': [(self.env.ref('hr.view_employee_form').id, 'form')],
+            'res_id': self.employee_id.id,
+            'target': 'current',
+            'context': dict(self._context, version_id=self.id),
+        }
